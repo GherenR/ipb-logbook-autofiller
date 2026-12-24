@@ -1,0 +1,187 @@
+"""
+tests/test_core.py
+──────────────────
+Suite unit test (Python stdlib unittest) untuk memverifikasi:
+  - Loader CSV lokal (OMB 16 baris, 7 Habits 12 baris, delimiter ';', BOM, ffill, TOTAL filter)
+  - Ekstraksi Google Sheet ID
+  - Pencocokan foto dokumentasi (100% eksak untuk 15 foto OMB + fuzzy numeric-aware)
+  - Helper waktu, tanggal Indonesia, auto-deteksi IsLuring, & Wizard check
+  - Audit kompatibilitas lintas-OS & keamanan Git (tidak ada path hardcoded pribadi / API Windows-only)
+"""
+
+import json
+import unittest
+from pathlib import Path
+
+from bot.data_loader import (
+    extract_google_sheet_id,
+    load_activity_rows,
+    parse_csv_rows,
+)
+from bot.form_filler import FormFiller
+from bot.navigator import Navigator
+from bot.wizard import needs_wizard
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+
+
+class TestDataLoader(unittest.TestCase):
+    def test_load_bundled_omb_csv(self):
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        rows = load_activity_rows(activities["OMB"], BASE_DIR)
+        self.assertEqual(len(rows), 16)
+        self.assertEqual(rows[0]["Tanggal"], "17/07/2025")
+        self.assertIn("Talent Mapping", rows[0]["Deskripsi Kegiatan"])
+        self.assertEqual(rows[-1]["Tanggal"], "16/08/2025")
+
+    def test_load_bundled_7habits_csv(self):
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        rows = load_activity_rows(activities["7Habits"], BASE_DIR)
+        self.assertEqual(len(rows), 12)
+        self.assertEqual(rows[0]["Tanggal"], "13/07/2025")
+        self.assertIn("CHALLENGE 7", rows[-1]["Deskripsi Kegiatan"])
+        # Pastikan typo copy-paste sudah rapi
+        self.assertIn("hari kedua", rows[3]["Deskripsi Kegiatan"])
+        self.assertIn("hari ketiga", rows[4]["Deskripsi Kegiatan"])
+
+    def test_semicolon_csv_and_merged_cells_and_total_filter(self):
+        sample = (
+            "LOGBOOK JUDUL SHEET;;;;;;\n"
+            "Tanggal;Jam Mulai;Jam Selesai;Jenis Kegiatan ;Deskripsi Kegiatan;Tempat Pelaksanaan ;Dokumentasi\n"
+            "07/07/2025;08:00;12:00;Berita Acara Kegiatan;Sesi Pagi;Online, Zoom;foto1.jpg\n"
+            ";13:00;15:00;;Sesi Siang;Offline, Dramaga;foto2.jpg\n"
+            "TOTAL; ; ; ; ; ;\n"
+            "TOTAL LEARNING HOURS;;45:00;;;;\n"
+        )
+        rows = parse_csv_rows(sample)
+        self.assertEqual(len(rows), 2)
+        # Forward-fill tanggal & jenis kegiatan
+        self.assertEqual(rows[1]["Tanggal"], "07/07/2025")
+        self.assertEqual(rows[1]["Jenis Kegiatan"], "Berita Acara Kegiatan")
+        self.assertEqual(rows[1]["Tempat Pelaksanaan"], "Offline, Dramaga")
+
+    def test_extract_google_sheet_id(self):
+        self.assertEqual(
+            extract_google_sheet_id(
+                "https://docs.google.com/spreadsheets/d/1WWExHeR1hIae9Ak0Hxf3eAoN_eMAXx408Ujum3cSKhU/edit#gid=0"
+            ),
+            "1WWExHeR1hIae9Ak0Hxf3eAoN_eMAXx408Ujum3cSKhU",
+        )
+        self.assertEqual(
+            extract_google_sheet_id("1WWExHeR1hIae9Ak0Hxf3eAoN_eMAXx408Ujum3cSKhU"),
+            "1WWExHeR1hIae9Ak0Hxf3eAoN_eMAXx408Ujum3cSKhU",
+        )
+        self.assertEqual(extract_google_sheet_id(""), "")
+
+
+class TestImageMatchingAndHelpers(unittest.TestCase):
+    def test_all_15_omb_photos_match_1_to_1_exactly(self):
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        rows = load_activity_rows(activities["OMB"], BASE_DIR)
+        docs_folder = activities["OMB"]["docs_base_folder"]
+
+        matched_files = []
+        for idx, row in enumerate(rows):
+            doc_val = row["Dokumentasi"]
+            resolved = FormFiller.resolve_image_path(
+                doc_val, row["Deskripsi Kegiatan"], docs_folder, base_dir=BASE_DIR
+            )
+            if idx == 0:
+                # Baris 1 = Talent Mapping (opsional milik pribadi) -> None jika belum ditaruh user
+                self.assertIsNone(resolved)
+            else:
+                self.assertIsNotNone(resolved, f"Foto tidak ditemukan untuk baris {idx + 1}: {doc_val}")
+                self.assertEqual(Path(resolved).name, doc_val)
+                matched_files.append(Path(resolved).name)
+
+        # Pastikan 15 file unik (tidak ada duplikasi foto antar hari!)
+        self.assertEqual(len(set(matched_files)), 15)
+
+    def test_fuzzy_photo_matching_respects_numbers(self):
+        # Harmoni 2 tidak boleh salah cocok ke Harmoni 1, Day 2 tidak boleh salah cocok ke Day 1
+        h2 = FormFiller.resolve_image_path("D.2. HARMONI 2 (2)", "", "docs/OMB", base_dir=BASE_DIR)
+        self.assertIsNotNone(h2)
+        self.assertEqual(Path(h2).name, "10_harmoni_2.jpg")
+
+        d2 = FormFiller.resolve_image_path("E.2. DAY 2 (2)", "", "docs/OMB", base_dir=BASE_DIR)
+        self.assertIsNotNone(d2)
+        self.assertEqual(Path(d2).name, "12_day_2_hari_h.jpg")
+
+        d5 = FormFiller.resolve_image_path("E.5. DAY 5 (2)", "", "docs/OMB", base_dir=BASE_DIR)
+        self.assertIsNotNone(d5)
+        self.assertEqual(Path(d5).name, "15_day_5_closing.jpg")
+
+    def test_empty_docs_folder_never_crashes(self):
+        res = FormFiller.resolve_image_path("01_day0_preparation", "", "docs/7Habits", base_dir=BASE_DIR)
+        self.assertIsNone(res)
+        res_missing = FormFiller.resolve_image_path("foo.jpg", "", "docs/folder_tidak_ada", base_dir=BASE_DIR)
+        self.assertIsNone(res_missing)
+
+    def test_format_time(self):
+        self.assertEqual(FormFiller.format_time("8:00:00"), "08:00")
+        self.assertEqual(FormFiller.format_time("16:30:00"), "16:30")
+        self.assertEqual(FormFiller.format_time("09:05"), "09:05")
+        self.assertEqual(FormFiller.format_time("0.3333333333"), "08:00")
+
+    def test_detect_is_luring(self):
+        self.assertEqual(FormFiller.detect_is_luring_value("Online, Zoom Meeting", "Hybrid"), "false")
+        self.assertEqual(FormFiller.detect_is_luring_value("Offline, IPB Dramaga", "Hybrid"), "true")
+        self.assertEqual(FormFiller.detect_is_luring_value("Hybrid, IPB University", "Online"), "")
+        self.assertEqual(FormFiller.detect_is_luring_value("Kampus IPB", "Online"), "false")
+
+    def test_parse_indo_date(self):
+        self.assertEqual(Navigator.parse_indo_date("7 Juli 2025, 13:00 - 15:00"), "07/07/2025")
+        self.assertEqual(Navigator.parse_indo_date("16 Agustus 2025, 04:00 - 16:00"), "16/08/2025")
+        self.assertEqual(Navigator.parse_indo_date("17 Jul 2025"), "17/07/2025")
+        self.assertEqual(Navigator.parse_indo_date("05/08/2025"), "05/08/2025")
+        self.assertEqual(Navigator.parse_indo_date("Bukan tanggal"), "")
+
+    def test_clean_activity_cell_title(self):
+        self.assertEqual(
+            Navigator._clean_activity_cell_title("MPKMB IPB University 2025, Peserta"),
+            "mpkmb ipb university 2025",
+        )
+        self.assertEqual(
+            Navigator._clean_activity_cell_title("7 Habits of Highly Effective New College Students, Peserta"),
+            "7 habits of highly effective new college students",
+        )
+
+    def test_needs_wizard(self):
+        self.assertTrue(needs_wizard([]))
+        self.assertTrue(needs_wizard([{"username": "masukkan_username_atau_nim_ipb", "password": "abc"}]))
+        self.assertFalse(needs_wizard([{"username": "budi123", "password": "secret"}]))
+
+
+class TestCrossPlatformAndSecurityAudit(unittest.TestCase):
+    def test_no_hardcoded_personal_paths_or_windows_only_apis(self):
+        files_to_check = [
+            BASE_DIR / "main.py",
+            BASE_DIR / "bot" / "browser.py",
+            BASE_DIR / "bot" / "data_loader.py",
+            BASE_DIR / "bot" / "navigator.py",
+            BASE_DIR / "bot" / "form_filler.py",
+            BASE_DIR / "bot" / "wizard.py",
+            BASE_DIR / "config" / "activities.json",
+            BASE_DIR / "config" / "settings.json",
+            BASE_DIR / "config" / "users.example.json",
+            BASE_DIR / "README.md",
+        ]
+        forbidden = ["C:\\Users\\", "ARUNDAYA", "winreg", "undetected_chromedriver", "chromedriver*.exe"]
+        for fpath in files_to_check:
+            content = fpath.read_text(encoding="utf-8")
+            for bad in forbidden:
+                self.assertNotIn(bad, content, f"Ditemukan pola terlarang '{bad}' di {fpath.name}")
+
+    def test_gitignore_protects_sensitive_files(self):
+        gi = (BASE_DIR / ".gitignore").read_text(encoding="utf-8")
+        for must_ignore in ("config/users.json", "credentials.json", ".env", "logs/", ".venv/", "error_*.png"):
+            self.assertIn(must_ignore, gi)
+
+    def test_unix_launchers_use_lf_line_endings(self):
+        for name in ("run.sh", "run.command"):
+            raw = (BASE_DIR / name).read_bytes()
+            self.assertNotIn(b"\r\n", raw, f"{name} mengandung CRLF (harus LF agar jalan di macOS/Linux)")
+
+
+if __name__ == "__main__":
+    unittest.main()

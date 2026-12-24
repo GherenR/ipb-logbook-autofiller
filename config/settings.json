@@ -1,0 +1,17 @@
+{
+  "run_mode": "live",
+  "speed_mode": "fast",
+  "delay_min": 0.5,
+  "delay_max": 1.2,
+  "start_from_row": 1,
+  "google_sheet_url": "",
+  "max_parallel_users": 5,
+  "window_positions": [
+    [0, 0],
+    [680, 0],
+    [1360, 0],
+    [0, 420],
+    [680, 420]
+  ],
+  "keep_browser_open": true
+}

@@ -1,0 +1,14 @@
+[project]
+name = "ipb-logbook-auto-filler"
+version = "4.0.0"
+description = "Auto-filler logbook Kampus Merdeka (OMB & 7 Habits) untuk Student Portal IPB University"
+requires-python = ">=3.10"
+dependencies = [
+    "selenium>=4.25.0",
+    "colorama>=0.4.6",
+]
+
+[tool.pyright]
+venvPath = "."
+venv = ".venv"
+typeCheckingMode = "basic"
