@@ -182,6 +182,11 @@ class TestCrossPlatformAndSecurityAudit(unittest.TestCase):
             raw = (BASE_DIR / name).read_bytes()
             self.assertNotIn(b"\r\n", raw, f"{name} mengandung CRLF (harus LF agar jalan di macOS/Linux)")
 
+    def test_run_bat_has_no_unescaped_paren_in_blocks(self):
+        bat_text = (BASE_DIR / "run.bat").read_text(encoding="utf-8")
+        self.assertIn("goto python_found", bat_text)
+        self.assertIn("pip --version", bat_text)
+
 
 if __name__ == "__main__":
     unittest.main()

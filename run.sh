@@ -23,8 +23,13 @@ if [ -z "$PY_CMD" ]; then
   exit 1
 fi
 
-if [ ! -x ".venv/bin/python" ]; then
-  echo "[*] Menyiapkan environment Python pertama kali..."
+# Auto-repair jika .venv belum ada atau terputus di tengah jalan
+if [ ! -x ".venv/bin/python" ] || ! ".venv/bin/python" -m pip --version >/dev/null 2>&1; then
+  if [ -d ".venv" ]; then
+    echo "[!] Folder .venv tidak lengkap. Memperbaiki otomatis..."
+    rm -rf ".venv"
+  fi
+  echo "[*] Menyiapkan environment Python pertama kali, mohon tunggu..."
   if ! "$PY_CMD" -m venv .venv; then
     echo "[ERROR] Gagal membuat .venv."
     echo "Di Ubuntu/Debian jalankan: sudo apt install python3-venv"
@@ -33,7 +38,7 @@ if [ ! -x ".venv/bin/python" ]; then
 fi
 
 if ! ".venv/bin/python" -c "import selenium, colorama" >/dev/null 2>&1; then
-  echo "[*] Menginstall library ringan (selenium & colorama)..."
+  echo "[*] Menginstall library ringan: selenium dan colorama..."
   ".venv/bin/python" -m pip install -r requirements.txt
 fi
 
