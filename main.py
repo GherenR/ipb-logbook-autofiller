@@ -72,7 +72,7 @@ log = logging.getLogger(__name__)
 # ─── Load Configs ─────────────────────────────────────────────────────────────
 
 
-def load_json(path: Path, required: bool = True) -> Any:
+def load_json(path: Path, required: bool = True, allow_corrupt: bool = False) -> Any:
     if not path.exists():
         if not required:
             return None
@@ -82,11 +82,14 @@ def load_json(path: Path, required: bool = True) -> Any:
         return json.loads(path.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
         log.error(f"[Config] File JSON tidak valid ({path.name}): baris {e.lineno}, kolom {e.colno}: {e.msg}")
+        if allow_corrupt:
+            log.warning(f"[Config] Mengabaikan {path.name} yang rusak dan membuka Wizard setup ulang...")
+            return None
         sys.exit(1)
 
 
 def load_all_configs() -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
-    users_raw = load_json(BASE_DIR / "config" / "users.json", required=False)
+    users_raw = load_json(BASE_DIR / "config" / "users.json", required=False, allow_corrupt=True)
     users: list[dict[str, Any]] = users_raw if isinstance(users_raw, list) else []
     activities: dict[str, Any] = load_json(BASE_DIR / "config" / "activities.json", required=True)
     settings: dict[str, Any] = load_json(BASE_DIR / "config" / "settings.json", required=True)
@@ -311,11 +314,22 @@ def run_user_worker(
 
     except Exception as e:
         import traceback
+        from selenium.common.exceptions import InvalidSessionIdException, NoSuchWindowException
 
-        log.error(f"[{display_name}] Error runtime: {type(e).__name__}: {e}")
-        log.debug(traceback.format_exc())
-        result["success"] = False
-        result["errors"].append(f"{type(e).__name__}: {e}")
+        if isinstance(e, (InvalidSessionIdException, NoSuchWindowException)):
+            msg = (
+                "Jendela Chrome ditutup sebelum proses selesai. "
+                "Tenang — kamu bisa menjalankan ulang program kapan saja, "
+                "entri yang sudah tersimpan akan otomatis dilewati (tidak dobel)."
+            )
+            log.warning(f"[{display_name}] {msg}")
+            result["success"] = False
+            result["errors"].append(msg)
+        else:
+            log.error(f"[{display_name}] Error runtime: {type(e).__name__}: {e}")
+            log.debug(traceback.format_exc())
+            result["success"] = False
+            result["errors"].append(f"{type(e).__name__}: {e}")
     finally:
         # Jika mode tahan browser aktif, serahkan ke main thread (TIDAK hang di worker!)
         if keep_open and browser.driver is not None:
@@ -400,7 +414,7 @@ def parse_args() -> argparse.Namespace:
 
 
 def main() -> None:
-    from bot.wizard import needs_wizard, run_interactive_wizard
+    from bot.wizard import needs_wizard, run_interactive_wizard, run_quick_menu
 
     args = parse_args()
     users, activities, settings = load_all_configs()
@@ -409,13 +423,24 @@ def main() -> None:
     sheet_url = args.sheet_url if args.sheet_url is not None else str(settings.get("google_sheet_url", "") or "")
     run_mode: Optional[str] = "dry_run" if args.dry_run else ("live" if args.live else None)
 
-    # Jalankan Wizard jika diminta atau config/users.json belum disiapkan
+    has_cli_overrides = any(
+        [args.dry_run, args.live, args.user, args.activity, args.auto_close, args.sheet_url is not None]
+    )
+
+    # Jalankan Wizard jika diminta atau config/users.json belum disiapkan / rusak
     if args.wizard or needs_wizard(users):
         users, wizard_mode, wizard_sheet = run_interactive_wizard(activities, settings, users_path)
         if run_mode is None:
             run_mode = wizard_mode
         if args.sheet_url is None and wizard_sheet:
             sheet_url = wizard_sheet
+    elif not has_cli_overrides and sys.stdin.isatty():
+        # Pengguna sudah pernah jalankan -> tampilkan Menu Cepat 1 tombol (Enter = langsung jalan!)
+        users, menu_mode, menu_sheet = run_quick_menu(users, activities, settings, users_path)
+        if run_mode is None and menu_mode:
+            run_mode = menu_mode
+        if args.sheet_url is None and menu_sheet:
+            sheet_url = menu_sheet
 
     if run_mode is None:
         run_mode = str(settings.get("run_mode", "live"))

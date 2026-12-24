@@ -1,14 +1,16 @@
 """
 bot/wizard.py
 ─────────────
-Interactive CLI Wizard ramah pemula untuk pengguna pertama kali
-atau saat menjalankan `python main.py --wizard`.
+Interactive CLI Wizard & Quick Menu ramah pemula:
+  - Pengguna pertama kali: dipandu setup 1 menit (NIM, password, aktivitas, pembimbing, mode).
+  - Pengguna yang sudah pernah menjalankan: langsung tampil Quick Menu 1 tombol
+    (Enter untuk jalan cepat, atau ubah akun / dry-run / tambah akun multi-user).
 """
 
 import getpass
 import json
 from pathlib import Path
-from typing import Any
+from typing import Any, Optional
 
 from colorama import Fore, Style  # type: ignore
 
@@ -50,17 +52,59 @@ def _prompt_password(label: str) -> str:
         print(f"{Fore.YELLOW}  Password tidak boleh kosong, coba lagi.{Style.RESET_ALL}")
 
 
+def run_quick_menu(
+    users: list[dict[str, Any]],
+    activities: dict[str, Any],
+    settings: dict[str, Any],
+    users_path: Path,
+) -> tuple[list[dict[str, Any]], Optional[str], Optional[str]]:
+    """
+    Menu cepat saat pengguna yang sudah pernah menjalankan klik 2x run.bat lagi.
+    Tekan ENTER langsung = jalan dengan akun tersimpan; atau pilih opsi 2/3/4.
+    Returns: (users_list, run_mode_override_or_None, sheet_url_override_or_None)
+    """
+    summary = ", ".join(
+        f"{u.get('display_name', u.get('username'))} ({'+'.join(u.get('activities', ['OMB', '7Habits']))})"
+        for u in users
+    )
+    print(f"\n{Fore.CYAN}{'═' * 62}")
+    print("   🤖 IPB Logbook Auto-Filler — Menu Cepat")
+    print(f"{'═' * 62}{Style.RESET_ALL}")
+    print(f"  Akun tersimpan: {Fore.GREEN}{summary}{Style.RESET_ALL}\n")
+    print("   [1] Jalankan langsung dengan akun tersimpan (LIVE)  [Enter = Default]")
+    print("   [2] Simulasi dulu tanpa simpan (DRY RUN)")
+    print("   [3] Ganti akun / ubah password / ubah pilihan aktivitas (Wizard)")
+    print("   [4] Tambah akun baru untuk Multi-User (jalankan barengan)")
+    print()
+
+    choice = _prompt("Pilih menu (1/2/3/4)", default="1")
+    if choice == "2":
+        return users, "dry_run", None
+    if choice == "3":
+        new_users, mode, sheet_url = run_interactive_wizard(activities, settings, users_path, existing_users=None)
+        return new_users, mode, sheet_url
+    if choice == "4":
+        all_users, mode, sheet_url = run_interactive_wizard(activities, settings, users_path, existing_users=users)
+        return all_users, mode, sheet_url
+    return users, "live", None
+
+
 def run_interactive_wizard(
     activities: dict[str, Any],
     settings: dict[str, Any],
     users_path: Path,
+    existing_users: Optional[list[dict[str, Any]]] = None,
 ) -> tuple[list[dict[str, Any]], str, str]:
     """
     Pandu pengguna mengisi kredensial & pilihan secara interaktif.
+    Jika `existing_users` diberikan, akun baru akan ditambahkan (mode Multi-User).
     Returns: (users_list, run_mode, sheet_url)
     """
+    is_append = bool(existing_users)
+    title = "➕ TAMBAH AKUN MULTI-USER" if is_append else "✨ SETUP CEPAT — IPB LOGBOOK AUTO-FILLER v4.0"
+
     print(f"\n{Fore.CYAN}{'═' * 62}")
-    print("   ✨ SETUP CEPAT — IPB LOGBOOK AUTO-FILLER v4.0")
+    print(f"   {title}")
     print(f"{'═' * 62}{Style.RESET_ALL}")
     print("  Tekan ENTER langsung pada pertanyaan ber-default [seperti ini]")
     print("  jika ingin memakai pengaturan bawaan.\n")
@@ -104,11 +148,9 @@ def run_interactive_wizard(
     print("   [1] Data bawaan siap pakai (OMB & 7 Habits lokal)  [Default]")
     print("   [2] Link Google Sheet publik sendiri (Anyone with the link)")
     src_choice = _prompt("   Pilihan (1/2)", default="1")
-    sheet_url = settings.get("google_sheet_url", "")
+    sheet_url = ""
     if src_choice == "2":
         sheet_url = _prompt("   Paste link Google Sheet publik kamu")
-    else:
-        sheet_url = ""
 
     # 5. Mode eksekusi
     print(f"\n{Fore.CYAN}7. Mode jalankan:{Style.RESET_ALL}")
@@ -125,6 +167,14 @@ def run_interactive_wizard(
         "pembimbing_ipb": pembimbing,
     }
 
+    if is_append and existing_users:
+        # Ganti jika username sama, atau tambahkan jika akun baru
+        merged = [u for u in existing_users if str(u.get("username", "")).lower() != username.lower()]
+        merged.append(user_entry)
+        final_users = merged
+    else:
+        final_users = [user_entry]
+
     # 6. Opsi simpan lokal
     save_ans = _prompt(
         "\nSimpan akun ini ke config/users.json lokal agar besok langsung jalan? (y/n)",
@@ -133,14 +183,14 @@ def run_interactive_wizard(
     if save_ans in ("y", "ya", "yes"):
         users_path.parent.mkdir(parents=True, exist_ok=True)
         users_path.write_text(
-            json.dumps([user_entry], indent=2, ensure_ascii=False) + "\n",
+            json.dumps(final_users, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
         print(
-            f"{Fore.GREEN}  ✓ Tersimpan lokal di config/users.json "
-            f"(file ini diabaikan Git & tidak dikirim ke mana pun).{Style.RESET_ALL}\n"
+            f"{Fore.GREEN}  ✓ Tersimpan lokal di config/users.json ({len(final_users)} akun; "
+            f"diabaikan Git & tidak dikirim ke mana pun).{Style.RESET_ALL}\n"
         )
     else:
         print(f"{Fore.GREEN}  ✓ Mode sekali jalan (password tidak disimpan ke file).{Style.RESET_ALL}\n")
 
-    return [user_entry], run_mode, sheet_url
+    return final_users, run_mode, sheet_url

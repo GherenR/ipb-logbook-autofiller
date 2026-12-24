@@ -146,6 +146,20 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
             "7 habits of highly effective new college students",
         )
 
+    def test_has_conflicting_year(self):
+        self.assertTrue(Navigator._has_conflicting_year("mpkmb ipb university 2024", "2025"))
+        self.assertFalse(Navigator._has_conflicting_year("mpkmb ipb university 2025", "2025"))
+        self.assertFalse(Navigator._has_conflicting_year("mpkmb ipb university", "2025"))
+
+    def test_corrupt_users_json_recovers_gracefully(self):
+        import tempfile
+        from main import load_json
+
+        with tempfile.TemporaryDirectory() as td:
+            bad = Path(td) / "users.json"
+            bad.write_text("{ broken json !!!", encoding="utf-8")
+            self.assertIsNone(load_json(bad, required=False, allow_corrupt=True))
+
     def test_needs_wizard(self):
         self.assertTrue(needs_wizard([]))
         self.assertTrue(needs_wizard([{"username": "masukkan_username_atau_nim_ipb", "password": "abc"}]))

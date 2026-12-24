@@ -76,6 +76,8 @@ Saat pertama kali dijalankan, bot akan menanyakan:
 Setelah itu Chrome akan terbuka otomatis, login, membuat aktivitas jika belum ada, lalu mengisi semua logbook sampai selesai!
 Setelah **Laporan Akhir** tampil, jendela Chrome tetap terbuka agar kamu bisa cek hasil (Quality Check). Tekan **ENTER** di terminal untuk menutup browser.
 
+> 💡 **Saat menjalankan ke-2 kali dan seterusnya**, bot menampilkan **Menu Cepat**: cukup tekan **ENTER** untuk langsung jalan lagi, atau pilih `[2]` Dry Run, `[3]` ganti akun/password/aktivitas, atau `[4]` tambah akun baru untuk Multi-User!
+
 ---
 
 ## ✏️ Kustomisasi Data, Foto, & Multi-User

@@ -16,7 +16,7 @@ import time
 from typing import Any, Optional
 
 from colorama import Fore, Style  # type: ignore
-from selenium.common.exceptions import NoSuchElementException, TimeoutException
+from selenium.common.exceptions import NoSuchElementException, TimeoutException, WebDriverException
 from selenium.webdriver.common.by import By
 from selenium.webdriver.support import expected_conditions as EC
 from selenium.webdriver.support.ui import WebDriverWait
@@ -93,7 +93,7 @@ class Navigator:
     # ═══════════════════════════════════════════════════════════════════════
 
     def login(self) -> bool:
-        """Login ke studentportal.ipb.ac.id dengan fallback manual thread-safe."""
+        """Login ke studentportal.ipb.ac.id dengan deteksi error cepat & fallback manual thread-safe."""
         username = self.browser.user_config["username"]
         password = self.browser.user_config["password"]
 
@@ -118,18 +118,52 @@ class Navigator:
                 By.CSS_SELECTOR, "button[type='submit'], input[type='submit']"
             ).click()
 
-            # Tunggu redirect keluar dari halaman login (max 12 detik)
-            try:
-                WebDriverWait(self.driver, 12).until(lambda d: self._is_logged_in())
-                self._wait_page_ready()
-                self._log("Login berhasil!")
-                return True
-            except TimeoutException:
-                return self._manual_login_prompt(username)
+            # Tunggu redirect keluar dari halaman login ATAU fail-fast jika muncul pesan error password salah
+            deadline = time.monotonic() + 12.0
+            login_err = ""
+            while time.monotonic() < deadline:
+                if self._is_logged_in():
+                    self._wait_page_ready()
+                    self._log("Login berhasil!")
+                    return True
+                login_err = self._read_login_error()
+                if login_err:
+                    self._warn(f"Login otomatis ditolak portal: {login_err}")
+                    break
+                time.sleep(0.3)
+
+            return self._manual_login_prompt(username, reason=login_err)
 
         except TimeoutException:
             self._warn("Timeout saat menunggu form login")
-            return self._manual_login_prompt(username)
+            return self._manual_login_prompt(username, reason="Halaman login lambat dimuat")
+        except WebDriverException as e:
+            msg = str(e.msg if hasattr(e, "msg") else e)
+            if any(k in msg for k in ("ERR_NAME_NOT_RESOLVED", "ERR_INTERNET_DISCONNECTED", "ERR_CONNECTION")):
+                self._err(
+                    "Tidak bisa membuka studentportal.ipb.ac.id — cek koneksi internet kamu atau status server portal IPB."
+                )
+                return False
+            raise
+
+    def _read_login_error(self) -> str:
+        """Deteksi pesan error di halaman login (misal username/password salah) secara instan."""
+        try:
+            err = self.driver.execute_script(
+                """
+                const sels = '.alert-danger, .validation-summary-errors, .swal2-html-container, .field-validation-error';
+                for (const el of document.querySelectorAll(sels)) {
+                    if (el.offsetParent !== null) {
+                        const t = (el.innerText || '').trim();
+                        if (t) return t;
+                    }
+                }
+                return '';
+                """
+            )
+            return str(err or "").strip()
+        except Exception:
+            return ""
 
     def _is_logged_in(self) -> bool:
         current = (self.driver.current_url or "").lower()
@@ -146,13 +180,16 @@ class Navigator:
             pass
         return True
 
-    def _manual_login_prompt(self, username: str) -> bool:
+    def _manual_login_prompt(self, username: str, reason: str = "") -> bool:
         """Minta user login manual (aman untuk multi-thread)."""
+        detail = f"\n>>> Pesan portal: {reason}" if reason else ""
         with INPUT_LOCK:
             print(
                 f"\n{Fore.YELLOW}>>> [{self.display_name}] Login otomatis gagal (password salah / CAPTCHA / SSO?)."
+                f"{detail}"
                 f"\n>>> Silakan login MANUAL di jendela Chrome untuk akun '{username}'."
-                f"\n>>> Setelah dashboard terbuka, tekan ENTER di sini...{Style.RESET_ALL}\n"
+                f"\n>>> Setelah dashboard terbuka, tekan ENTER di sini"
+                f"\n>>> (Tip: lain kali bisa pilih opsi [3] di menu awal untuk ubah password tersimpan)...{Style.RESET_ALL}\n"
             )
             try:
                 input()
@@ -287,11 +324,21 @@ class Navigator:
         cleaned = re.sub(r",\s*(peserta|anggota|ketua|wakil ketua|pengurus|panitia)\s*$", "", cell_text.strip(), flags=re.IGNORECASE)
         return re.sub(r"\s+", " ", cleaned).strip().lower()
 
+    @staticmethod
+    def _has_conflicting_year(row_text: str, target_year: Optional[str]) -> bool:
+        """True jika baris secara eksplisit hanya menyebut tahun yang BERBEDA dari target_year."""
+        if not target_year:
+            return False
+        years_found = set(re.findall(r"\b(20\d{2})\b", row_text))
+        return bool(years_found) and target_year not in years_found
+
     def _search_activity_in_table(self, names: list[str]) -> Optional[str]:
         """
-        Cari aktivitas di tabel halaman Aktivitas.
-        Memeriksa target tahun pada keseluruhan teks baris (karena tahun semester
-        sering tampil di kolom Semester, bukan di kolom Nama Kegiatan).
+        Cari aktivitas di tabel halaman Aktivitas dengan prioritas cerdas:
+          - Mendahulukan baris yang tidak berstatus 'Ditolak'
+          - Tahap 1: Exact match judul + tahun cocok di baris
+          - Tahap 2: Partial match judul + tahun cocok di baris
+          - Tahap 3: Fallback judul kuat tanpa tahun bentrok (jika user menaruh di semester lain)
         """
         try:
             self._expand_datatable_if_present()
@@ -306,7 +353,6 @@ class Navigator:
                     target_year = m.group(1)
                     break
 
-            # Ekstrak data baris dalam 1 batch agar cepat
             row_records = []
             for row in rows:
                 cells = row.find_elements(By.TAG_NAME, "td")
@@ -315,12 +361,16 @@ class Navigator:
                 cell_texts = [c.text.strip() for c in cells]
                 row_full_lower = " ".join(cell_texts).lower()
                 cleaned_cells = [self._clean_activity_cell_title(t) for t in cell_texts]
-                row_records.append((row, row_full_lower, cleaned_cells))
+                is_rejected = "ditolak" in row_full_lower
+                row_records.append((is_rejected, row, row_full_lower, cleaned_cells))
 
-            # Tahap 1: Exact match terhadap judul yang sudah dibersihkan
+            # Urutkan agar baris yang tidak ditolak selalu dicek lebih dulu
+            row_records.sort(key=lambda r: r[0])
+
+            # Tahap 1: Exact match terhadap judul yang sudah dibersihkan (+ tahun cocok)
             for name in names:
                 name_clean = re.sub(r"\s+", " ", name).strip().lower()
-                for row, row_full_lower, cleaned_cells in row_records:
+                for _, row, row_full_lower, cleaned_cells in row_records:
                     if target_year and target_year not in row_full_lower:
                         continue
                     if any(c == name_clean for c in cleaned_cells):
@@ -328,21 +378,33 @@ class Navigator:
                         if url:
                             return url
 
-            # Tahap 2: Partial match (dengan validasi tahun pada seluruh baris)
+            # Tahap 2: Partial match (+ tahun cocok di baris)
             for name in names:
                 name_clean = re.sub(r"\s+", " ", name).strip().lower()
-                # Juga coba versi tanpa tahun jika nama utama memuat tahun (mis. "... 2025")
                 name_no_year = re.sub(r"\b20\d{2}\b", "", name_clean).strip()
                 candidates = [name_clean] + ([name_no_year] if name_no_year and len(name_no_year) >= 6 else [])
 
                 for cand in candidates:
-                    for row, row_full_lower, cleaned_cells in row_records:
+                    for _, row, row_full_lower, cleaned_cells in row_records:
                         if target_year and target_year not in row_full_lower:
                             continue
                         if any(cand in c for c in cleaned_cells):
                             url = self._get_logbook_link_from_row(row)
                             if url:
                                 return url
+
+            # Tahap 3: Fallback judul jelas (tanpa tahun eksplisit yang bertentangan)
+            for name in names:
+                name_no_year = re.sub(r"\b20\d{2}\b", "", re.sub(r"\s+", " ", name).strip().lower()).strip()
+                if len(name_no_year) < 5:
+                    continue
+                for _, row, row_full_lower, cleaned_cells in row_records:
+                    if self._has_conflicting_year(" ".join(cleaned_cells), target_year):
+                        continue
+                    if any(name_no_year in c for c in cleaned_cells):
+                        url = self._get_logbook_link_from_row(row)
+                        if url:
+                            return url
 
             return None
         except Exception as e:

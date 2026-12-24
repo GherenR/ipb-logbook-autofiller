@@ -366,12 +366,39 @@ class FormFiller:
             return False
 
     def click_tambah_logbook(self) -> bool:
-        """Klik tombol Tambah (+) di halaman logbook dan tunggu modal benar-benar siap."""
+        """
+        Klik tombol Tambah (+) di halaman logbook dan tunggu modal BARU benar-benar siap.
+        Menandai modal lama (jika masih ada transisi fade-out) agar tidak pernah mengisi
+        elemen #Keterangan/#Lokasi dari modal sebelumnya.
+        """
         self._dismiss_swal()
+        # Tutup modal lama jika masih terbuka agar tidak menghalangi klik + Tambah
+        try:
+            old_visible = self.driver.execute_script(
+                "const k = document.getElementById('Keterangan'); return !!(k && k.offsetParent !== null);"
+            )
+            if old_visible:
+                self._close_modal()
+                WebDriverWait(self.driver, 5).until(
+                    lambda d: not d.execute_script(
+                        "const k = document.getElementById('Keterangan'); return !!(k && k.offsetParent !== null);"
+                    )
+                )
+        except Exception:
+            pass
+
+        # Tandai elemen #Keterangan lama di DOM (jika masih tertinggal) agar bisa dibedakan dengan modal AJAX baru
+        try:
+            self.driver.execute_script(
+                "const k = document.getElementById('Keterangan'); if (k) k.dataset.ipbOldModal = '1';"
+            )
+        except Exception:
+            pass
+
         try:
             btn = WebDriverWait(self.driver, 10).until(
                 EC.element_to_be_clickable(
-                    (By.XPATH, "//a[contains(@class,'btn-tool') and .//span[contains(@class,'fa-plus')]]")
+                    (By.XPATH, "//a[contains(@class,'btn-tool') and (.//span[contains(@class,'fa-plus')] or .//i[contains(@class,'fa-plus')])] ")
                 )
             )
             self.driver.execute_script("arguments[0].click();", btn)
@@ -388,17 +415,31 @@ class FormFiller:
                 log.error("[Form] Tombol Tambah logbook tidak ditemukan")
                 return False
 
-        # Tunggu modal & field #Keterangan benar-benar tampil (cegah race condition modal fade-in!)
+        # Tunggu modal BARU (tanpa penanda lama) beserta #Keterangan & #Lokasi benar-benar tampil
         try:
             WebDriverWait(self.driver, 10).until(
-                EC.visibility_of_element_located((By.ID, "Keterangan"))
+                lambda d: d.execute_script(
+                    """
+                    const k = document.getElementById('Keterangan');
+                    const l = document.getElementById('Lokasi');
+                    if (!k || !l) return false;
+                    if (k.dataset.ipbOldModal === '1') return false;
+                    return k.offsetParent !== null && l.offsetParent !== null;
+                    """
+                )
             )
             self.browser.short_pause()
             self._dismiss_swal()
             return True
         except TimeoutException:
-            log.error("[Form] Modal Tambah logbook tidak terbuka tepat waktu")
-            return False
+            # Fallback: jika portal me-reuse node modal yang sama tanpa mengganti DOM, pastikan visible
+            try:
+                WebDriverWait(self.driver, 3).until(EC.visibility_of_element_located((By.ID, "Keterangan")))
+                self.browser.short_pause()
+                return True
+            except TimeoutException:
+                log.error("[Form] Modal Tambah logbook tidak terbuka tepat waktu")
+                return False
 
     def fill_logbook_entry(
         self,
@@ -436,6 +477,7 @@ class FormFiller:
             if deskripsi:
                 if not self._set_input_verified("Keterangan", deskripsi):
                     log.error(f"    [!] Field 'Keterangan' tetap kosong pada entri {index + 1}")
+                    self._close_modal()
                     return False
 
             # 5. Lokasi (#Lokasi) — WAJIB & DIVERIFIKASI (atasi bug Entry 6 & 8 kosong!)
@@ -443,6 +485,7 @@ class FormFiller:
             if lokasi:
                 if not self._set_input_verified("Lokasi", lokasi):
                     log.error(f"    [!] Field 'Lokasi' tetap kosong pada entri {index + 1}")
+                    self._close_modal()
                     return False
 
             # 6. Tipe Penyelenggaraan (auto-deteksi dari Tempat Pelaksanaan, fallback config aktivitas)
@@ -489,7 +532,7 @@ class FormFiller:
             )
             self.driver.execute_script("arguments[0].click();", submit)
 
-            # Tunggu hasil submit (modal tertutup atau SweetAlert hasil muncul)
+            # Tunggu hasil submit (modal tertutup, SweetAlert hasil, atau error validasi modal)
             deadline = time.monotonic() + 12.0
             while time.monotonic() < deadline:
                 state, msg = self._read_visible_swal()
@@ -501,16 +544,34 @@ class FormFiller:
                     return False
                 if state == "success":
                     self._dismiss_swal()
+                    # Pastikan modal benar-benar selesai tertutup sebelum lanjut ke entri berikutnya
+                    try:
+                        WebDriverWait(self.driver, 5).until(
+                            lambda d: not d.execute_script(
+                                "const k = document.getElementById('Keterangan'); return !!(k && k.offsetParent !== null);"
+                            )
+                        )
+                    except TimeoutException:
+                        self._close_modal()
                     log.info(f"[Form] ✓ Entri {index + 1} tersimpan! {f'({msg})' if msg else ''}")
                     return True
 
-                # Cek apakah modal sudah menutup dengan sendirinya tanpa error
                 modal_open = self.driver.execute_script(
                     "const k = document.getElementById('Keterangan'); return !!(k && k.offsetParent !== null);"
                 )
                 if not modal_open and state == "none":
                     log.info(f"[Form] ✓ Entri {index + 1} tersimpan!")
                     return True
+
+                # Fail-fast jika validasi sisi klien di dalam modal menolak submit
+                if state == "none" and modal_open:
+                    modal_errs = self._read_visible_validation_errors(".modal")
+                    if modal_errs:
+                        log.error(f"[Form] Entri {index + 1} gagal validasi form: {'; '.join(modal_errs)}")
+                        self._screenshot(f"error_validation_{index + 1}")
+                        self._close_modal()
+                        return False
+
                 time.sleep(0.25)
 
             self._dismiss_swal()
