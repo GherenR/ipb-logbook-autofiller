@@ -14,7 +14,7 @@
    - **Linux**: buka Terminal di folder hasil ekstrak → ketik `chmod +x run.sh && ./run.sh`
 4. Ikuti pertanyaan singkat di layar (**Username Student Portal IPB** tanpa `@apps.ipb.ac.id` — **bukan NIM**, password, pilih OMB / 7 Habits) → **Chrome terbuka & mengisi otomatis sampai selesai!**
 
-> 💡 **Belum bikin aktivitas OMB / 7 Habits di portal?** Tenang — bot otomatis membuatkannya dalam ~3 detik lalu langsung mengisi semua logbooknya!
+> 💡 **Belum bikin aktivitas OMB / 7 Habits di portal?** Tenang — bot otomatis membuatkannya dalam ~3 detik sebagai **Draft (tidak pernah otomatis Finalisasi)** lengkap dengan lampiran dokumen pendukung sementara, lalu langsung mengisi semua logbooknya! Nanti sebelum Finalisasi manual, kamu bebas mengganti lampiran dengan sertifikat pribadimu lewat tombol **Ubah** (atau taruh `sertifikat_omb.pdf` / `sertifikat_7habits.pdf` di folder `docs/OMB/` atau `docs/7Habits/` sebelum menjalankan bot).
 
 ---
 

@@ -226,8 +226,20 @@ class Navigator:
         return self._navigate_via_navbar()
 
     def _is_on_aktivitas_page(self) -> bool:
-        current = (self.driver.current_url or "").lower()
-        return "aktivitaskampusmerdeka" in current and "tambah" not in current
+        """
+        True HANYA jika sedang di halaman daftar AktivitasKampusMerdeka/Index
+        (BUKAN di TambahNonKompetisi, DetailNonKompetisi, atau UbahNonKompetisi!).
+        """
+        return self.is_aktivitas_index_url(self.driver.current_url or "")
+
+    @staticmethod
+    def is_aktivitas_index_url(url: str) -> bool:
+        current = (url or "").strip().lower().split("?", 1)[0].rstrip("/")
+        if "aktivitaskampusmerdeka" not in current:
+            return False
+        if any(seg in current for seg in ("tambah", "detail", "ubah", "edit", "delete")):
+            return False
+        return current.endswith("/aktivitaskampusmerdeka") or current.endswith("/aktivitaskampusmerdeka/index")
 
     def _navigate_via_navbar(self) -> bool:
         """Fallback navigasi via sidebar Kemahasiswaan > Aktivitas."""
@@ -521,15 +533,17 @@ class Navigator:
                         self._log(f"Aktivitas dibuat ({elapsed:.1f}s)! URL logbook: {href}")
                         return href
 
-            # Cek di halaman daftar Aktivitas
-            if not self._is_on_aktivitas_page():
-                self.go_to_aktivitas_page()
+            # Selalu buka ulang halaman daftar Aktivitas (Index) agar tabel terbaru termuat
+            if not self.go_to_aktivitas_page():
+                return None
 
             nama = activity_config["nama_kegiatan"]
             alternatif = activity_config.get("nama_kegiatan_alternatif", [])
             logbook_url = self._search_activity_in_table([nama] + alternatif)
             if logbook_url:
                 self._log(f"Aktivitas baru ditemukan di tabel ({elapsed:.1f}s)! URL logbook: {logbook_url}")
+            else:
+                self._err(f"Aktivitas '{nama}' belum muncul di tabel Aktivitas setelah simpan")
             return logbook_url
 
         except Exception as e:

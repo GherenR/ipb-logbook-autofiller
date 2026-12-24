@@ -126,10 +126,21 @@ class FormFiller:
             if jumlah:
                 self._set_input_verified("JumlahPeserta", jumlah)
 
-            # 15. Dokumen Pendukung — Nama wajib diisi (File opsional, Link diisi)
-            doc_nama = activity_config.get("dokumen_pendukung_nama", "Sertifikat Kegiatan")
+            # 15. Dokumen Pendukung — Nama, File (WAJIB 'harus'!), & Link
+            doc_nama = activity_config.get("dokumen_pendukung_nama", "Dokumentasi Kegiatan")
             doc_link = activity_config.get("dokumen_pendukung_link", "https://ipb.ac.id")
             self._set_input_verified("ListDokumenPendukung_0__Nama", doc_nama)
+
+            doc_file = self.resolve_dokumen_pendukung_file(activity_config, base_dir=self.base_dir)
+            if doc_file:
+                self._upload_file("ListDokumenPendukung_0__File", doc_file)
+                log.info(
+                    "    [i] Dokumen Pendukung (Draft) diisi file lampiran sementara agar langsung tersimpan "
+                    "(bisa diganti sertifikat pribadi lewat tombol 'Ubah' sebelum Finalisasi)"
+                )
+            else:
+                log.warning("    [!] Tidak ada file Dokumen Pendukung ditemukan — portal mungkin meminta upload file")
+
             if doc_link:
                 self._set_input_verified("ListDokumenPendukung_0__Link", doc_link, required=False)
 
@@ -194,11 +205,17 @@ class FormFiller:
 
             self.driver.execute_script("arguments[0].scrollIntoView({block:'center'});", submit_btn)
             self.browser.short_pause()
+            # Tandai dokumen saat ini agar bisa mendeteksi POST reload meski URL tetap TambahNonKompetisi
+            try:
+                self.driver.execute_script("window.__ipbPreSubmit = true;")
+            except Exception:
+                pass
             self.driver.execute_script("arguments[0].click();", submit_btn)
             log.info("[Form] Tombol 'Simpan Draft' diklik, menunggu respon portal...")
 
-            # Tunggu hingga salah satu terjadi: URL berpindah, SweetAlert error/sukses, atau validasi error muncul
-            deadline = time.monotonic() + 15.0
+            # Tunggu hingga salah satu terjadi: URL berpindah, SweetAlert error/sukses, atau POST selesai dengan error
+            deadline = time.monotonic() + 20.0
+            time.sleep(0.6)
             while time.monotonic() < deadline:
                 current_url = (self.driver.current_url or "").lower()
                 if "tambahnonkompetisi" not in current_url:
@@ -214,10 +231,18 @@ class FormFiller:
                     time.sleep(0.5)
                     return True, swal_msg
 
-                dom_errs = self._read_visible_validation_errors("#main_form")
-                if dom_errs:
-                    self._screenshot("error_activity_validation")
-                    return False, "; ".join(dom_errs)
+                ready = self.driver.execute_script("return document.readyState === 'complete';")
+                if ready:
+                    dom_errs = self._read_visible_validation_errors("#main_form")
+                    if dom_errs:
+                        self._screenshot("error_activity_validation")
+                        return False, "; ".join(dom_errs)
+                    # Jika halaman selesai reload POST dan tetap di TambahNonKompetisi, cek alert banner global
+                    reloaded = not self.driver.execute_script("return !!window.__ipbPreSubmit;")
+                    if reloaded:
+                        page_errs = self._read_visible_validation_errors("body")
+                        self._screenshot("error_activity_post")
+                        return False, "; ".join(page_errs) if page_errs else "Portal menolak simpan aktivitas (cek pesan merah di Chrome)"
 
                 time.sleep(0.35)
 
@@ -279,17 +304,18 @@ class FormFiller:
             return []
 
     def _read_visible_validation_errors(self, form_selector: str) -> list[str]:
-        """Baca pesan error validasi yang sedang terlihat di DOM."""
+        """Baca pesan error validasi nyata yang sedang terlihat di DOM (abaikan tanda '*' label wajib)."""
         try:
             errs = self.driver.execute_script(
                 """
                 const root = document.querySelector(arguments[0]) || document;
-                const sels = '.field-validation-error, .validation-summary-errors li, label.error, span.text-danger';
+                const sels = '.field-validation-error, .validation-summary-errors li, label.error, .alert-danger';
                 const out = [];
                 root.querySelectorAll(sels).forEach(el => {
+                    if (el.classList.contains('field-validation-valid')) return;
                     if (el.offsetParent !== null) {
                         const t = (el.innerText || '').trim();
-                        if (t && !out.includes(t)) out.push(t);
+                        if (t && t !== '*' && !out.includes(t)) out.push(t);
                     }
                 });
                 return out;
@@ -660,6 +686,9 @@ class FormFiller:
                     if (typeof $ !== 'undefined' && typeof moment !== 'undefined') {
                         const dtp = $(el).data('DateTimePicker');
                         if (dtp) { dtp.date(moment(val, 'DD/MM/YYYY')); }
+                    }
+                    if (typeof $ !== 'undefined' && $.fn && $.fn.datepicker && $(el).data('datepicker')) {
+                        $(el).datepicker('update', val);
                     }
                 } catch (e) {}
                 if (!el.value || el.value.trim() !== val) {
@@ -1121,6 +1150,54 @@ class FormFiller:
         if fb in ("offline", "luring"):
             return "true"
         return ""
+
+    @staticmethod
+    def resolve_dokumen_pendukung_file(
+        activity_config: dict[str, Any],
+        base_dir: Optional[Path] = None,
+    ) -> Optional[str]:
+        """
+        Cari file lampiran Dokumen Pendukung (wajib 'harus' saat Simpan Draft di TambahNonKompetisi):
+          1. Prioritas 1: File sertifikat pribadi user (`sertifikat*.pdf/.jpg/.jpeg/.png`) di folder `docs_base_folder`
+          2. Prioritas 2: File default dari `dokumen_pendukung_file` di config/activities.json
+          3. Fallback: Gambar valid pertama yang tersedia di `docs_base_folder` atau `docs/OMB`
+        """
+        root = base_dir or Path(__file__).resolve().parent.parent
+        allowed_exts = {".pdf", ".png", ".jpg", ".jpeg"}
+
+        # 1. Cek jika user menaruh sertifikat pribadi (mis. sertifikat_omb.pdf / sertifikat.png)
+        docs_folder = activity_config.get("docs_base_folder")
+        if docs_folder:
+            dpath = Path(docs_folder)
+            if not dpath.is_absolute():
+                dpath = root / dpath
+            if dpath.exists() and dpath.is_dir():
+                for f in sorted(dpath.iterdir()):
+                    if f.is_file() and f.suffix.lower() in allowed_exts and "sertifikat" in f.stem.lower():
+                        return str(f.resolve())
+
+        # 2. Cek file default di config/activities.json
+        cfg_file = activity_config.get("dokumen_pendukung_file")
+        if cfg_file:
+            fpath = Path(cfg_file)
+            if not fpath.is_absolute():
+                fpath = root / fpath
+            if fpath.exists() and fpath.is_file() and fpath.suffix.lower() in allowed_exts:
+                return str(fpath.resolve())
+
+        # 3. Fallback ke gambar valid pertama di folder docs aktivitas atau docs/OMB
+        fallback_dirs = []
+        if docs_folder:
+            dp = Path(docs_folder)
+            fallback_dirs.append(dp if dp.is_absolute() else root / dp)
+        fallback_dirs.append(root / "docs" / "OMB")
+
+        for folder in fallback_dirs:
+            if folder.exists() and folder.is_dir():
+                for f in sorted(folder.iterdir()):
+                    if f.is_file() and f.suffix.lower() in allowed_exts:
+                        return str(f.resolve())
+        return None
 
     @staticmethod
     def resolve_image_path(

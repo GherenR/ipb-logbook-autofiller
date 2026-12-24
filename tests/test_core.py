@@ -151,6 +151,22 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
         self.assertFalse(Navigator._has_conflicting_year("mpkmb ipb university 2025", "2025"))
         self.assertFalse(Navigator._has_conflicting_year("mpkmb ipb university", "2025"))
 
+    def test_is_aktivitas_index_url_rejects_detail_tambah_ubah(self):
+        self.assertTrue(Navigator.is_aktivitas_index_url("https://studentportal.ipb.ac.id/Kegiatan/AktivitasKampusMerdeka/Index"))
+        self.assertTrue(Navigator.is_aktivitas_index_url("https://studentportal.ipb.ac.id/Kegiatan/AktivitasKampusMerdeka"))
+        self.assertFalse(Navigator.is_aktivitas_index_url("https://studentportal.ipb.ac.id/Kegiatan/AktivitasKampusMerdeka/DetailNonKompetisi/abc123"))
+        self.assertFalse(Navigator.is_aktivitas_index_url("https://studentportal.ipb.ac.id/Kegiatan/AktivitasKampusMerdeka/TambahNonKompetisi"))
+        self.assertFalse(Navigator.is_aktivitas_index_url("https://studentportal.ipb.ac.id/Kegiatan/AktivitasKampusMerdeka/UbahNonKompetisi/abc123"))
+
+    def test_resolve_dokumen_pendukung_file_for_omb_and_7habits(self):
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        omb_doc = FormFiller.resolve_dokumen_pendukung_file(activities["OMB"], base_dir=BASE_DIR)
+        hab_doc = FormFiller.resolve_dokumen_pendukung_file(activities["7Habits"], base_dir=BASE_DIR)
+        self.assertIsNotNone(omb_doc)
+        self.assertIsNotNone(hab_doc)
+        self.assertTrue(Path(omb_doc).exists())
+        self.assertTrue(Path(hab_doc).exists())
+
     def test_corrupt_users_json_recovers_gracefully(self):
         import tempfile
         from main import load_json
