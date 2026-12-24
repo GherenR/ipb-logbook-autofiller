@@ -125,6 +125,7 @@ def run_user_worker(
     sheet_url: str,
     slow_mode: bool,
     no_docs: bool,
+    auto_cert: bool,
     keep_open: bool,
     active_browsers: list[Any],
     browsers_lock: threading.Lock,
@@ -210,7 +211,8 @@ def run_user_worker(
                 result["success"] = False
                 continue
 
-            logbook_url = navigator.find_or_create_activity(act_config, run_mode)
+            cert_mode = "auto" if auto_cert else str(user_config.get("cert_mode", "manual") or "manual")
+            logbook_url = navigator.find_or_create_activity(act_config, run_mode, cert_mode=cert_mode)
             if not logbook_url:
                 if run_mode != "live":
                     result["activities"][act_key] = {
@@ -421,6 +423,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--slow", action="store_true", help="Mode pelan untuk koneksi internet lambat")
     parser.add_argument("--sheet-url", type=str, default=None, help="Link Google Sheet publik (Anyone with the link)")
     parser.add_argument("--no-docs", action="store_true", help="Lewati upload foto dokumentasi")
+    parser.add_argument("--auto-cert", action="store_true", help="Otomatis pakai foto dokumentasi sementara untuk Dokumen Pendukung (tanpa pause pilih sertifikat)")
     parser.add_argument("--auto-close", action="store_true", help="Langsung tutup Chrome setelah selesai")
     return parser.parse_args()
 
@@ -515,6 +518,7 @@ def main() -> None:
             sheet_url=sheet_url,
             slow_mode=slow_mode,
             no_docs=args.no_docs,
+            auto_cert=args.auto_cert,
             keep_open=keep_open,
             active_browsers=active_browsers,
             browsers_lock=browsers_lock,

@@ -159,6 +159,8 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
         self.assertFalse(Navigator.is_aktivitas_index_url("https://studentportal.ipb.ac.id/Kegiatan/AktivitasKampusMerdeka/UbahNonKompetisi/abc123"))
 
     def test_resolve_dokumen_pendukung_file_for_omb_and_7habits(self):
+        import tempfile
+
         activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
         omb_doc = FormFiller.resolve_dokumen_pendukung_file(activities["OMB"], base_dir=BASE_DIR)
         hab_doc = FormFiller.resolve_dokumen_pendukung_file(activities["7Habits"], base_dir=BASE_DIR)
@@ -166,6 +168,15 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
         self.assertIsNotNone(hab_doc)
         self.assertTrue(Path(omb_doc).exists())
         self.assertTrue(Path(hab_doc).exists())
+        # Default repo tidak menyertakan sertifikat pribadi user
+        self.assertIsNone(FormFiller.find_user_certificate_file(activities["OMB"], base_dir=BASE_DIR))
+        # Jika user menaruh sertifikat_omb.pdf di folder docs, otomatis terdeteksi
+        with tempfile.TemporaryDirectory() as td:
+            cert = Path(td) / "sertifikat_omb.pdf"
+            cert.write_bytes(b"%PDF-1.4")
+            found = FormFiller.find_user_certificate_file({"docs_base_folder": td})
+            self.assertIsNotNone(found)
+            self.assertEqual(Path(found).name, "sertifikat_omb.pdf")
 
     def test_corrupt_users_json_recovers_gracefully(self):
         import tempfile

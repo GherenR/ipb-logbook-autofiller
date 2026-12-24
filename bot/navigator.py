@@ -281,6 +281,7 @@ class Navigator:
         self,
         activity_config: dict[str, Any],
         run_mode: str = "live",
+        cert_mode: str = "manual",
     ) -> Optional[str]:
         """
         Cari aktivitas di tabel halaman Aktivitas.
@@ -303,7 +304,7 @@ class Navigator:
             return logbook_url
 
         self._log(f"Aktivitas '{nama}' belum ada. Membuat baru secara otomatis...")
-        return self._create_new_activity(activity_config, run_mode)
+        return self._create_new_activity(activity_config, run_mode, cert_mode=cert_mode)
 
     def _expand_datatable_if_present(self) -> None:
         """Jika tabel memakai pagination DataTables, tampilkan sebanyak mungkin baris."""
@@ -478,10 +479,12 @@ class Navigator:
         self,
         activity_config: dict[str, Any],
         run_mode: str = "live",
+        cert_mode: str = "manual",
     ) -> Optional[str]:
         """
         Buka langsung halaman TambahNonKompetisi (< 2 detik), isi seluruh field cepat,
-        validasi & submit, dengan fallback interaktif jika portal menolak.
+        pause untuk upload sertifikat (jika mode manual & belum ada file),
+        validasi & submit, lalu lanjut ke halaman Logbook.
         """
         if not self.form_filler:
             self._err("FormFiller belum diset — tidak bisa buat aktivitas baru")
@@ -500,7 +503,7 @@ class Navigator:
                 return None
 
             # Isi seluruh field form aktivitas
-            if not self.form_filler.fill_activity_form(activity_config):
+            if not self.form_filler.fill_activity_form(activity_config, cert_mode=cert_mode):
                 self._warn("Ada kendala saat mengisi sebagian field form aktivitas")
 
             if run_mode != "live":
@@ -509,13 +512,24 @@ class Navigator:
                 )
                 return None
 
-            # Submit dan cek hasil secara nyata
-            ok_submit, err_msg = self.form_filler.submit_activity_form(run_mode="live")
-
-            if not ok_submit:
-                self._warn(f"Portal menolak simpan aktivitas otomatis: {err_msg}")
-                if not self._manual_activity_recovery_prompt(activity_config["nama_kegiatan"], err_msg):
+            # Jika mode manual sertifikat & file belum terisi, pause agar user pilih sertifikat di Chrome
+            already_submitted_by_user = False
+            if cert_mode != "auto" and not self.form_filler.has_cert_file_selected():
+                action = self._manual_cert_upload_prompt(activity_config)
+                if action == "skip":
+                    self._warn(f"Aktivitas '{activity_config['nama_kegiatan']}' dilewati oleh pengguna")
                     return None
+                if action == "already_saved":
+                    already_submitted_by_user = True
+
+            if not already_submitted_by_user:
+                # Submit dan cek hasil secara nyata
+                ok_submit, err_msg = self.form_filler.submit_activity_form(run_mode="live")
+
+                if not ok_submit:
+                    self._warn(f"Portal menolak simpan aktivitas otomatis: {err_msg}")
+                    if not self._manual_activity_recovery_prompt(activity_config["nama_kegiatan"], err_msg):
+                        return None
 
             self._wait_page_ready()
             elapsed = time.monotonic() - t0
@@ -549,6 +563,68 @@ class Navigator:
         except Exception as e:
             self._err(f"Gagal buat aktivitas baru: {type(e).__name__}: {e}")
             return None
+
+    def _manual_cert_upload_prompt(self, activity_config: dict[str, Any]) -> str:
+        """
+        Pause interaktif agar user bisa memilih file Sertifikat sendiri di Chrome
+        sebelum bot menekan 'Simpan Draft' dan lanjut mengisi seluruh logbook.
+        Returns: 'ready' | 'already_saved' | 'skip'
+        """
+        act_name = activity_config.get("nama_kegiatan", "Aktivitas")
+        with INPUT_LOCK:
+            while True:
+                # Fokuskan ulang kotak File di Chrome jika masih di halaman TambahNonKompetisi
+                if "tambahnonkompetisi" in (self.driver.current_url or "").lower():
+                    self.form_filler.highlight_cert_input()
+
+                print(
+                    f"\n{Fore.YELLOW}{'=' * 66}"
+                    f"\n  [UPLOAD SERTIFIKAT] {act_name}"
+                    f"\n{'=' * 66}{Style.RESET_ALL}"
+                    f"\n  Semua field aktivitas sudah diisi otomatis oleh bot!"
+                    f"\n  Sekarang tinggal 1 langkah di jendela Chrome:"
+                    f"\n    1. Klik tombol 'Choose File' di kotak yang disorot kuning"
+                    f"\n       lalu pilih file Sertifikat kamu (.pdf / .jpg / .png)."
+                    f"\n    2. Setelah file terpilih, kembali ke sini dan tekan ENTER"
+                    f"\n       (biar bot yang klik 'Simpan Draft' dan langsung isi semua logbook!)."
+                    f"\n       * Kalau telanjur klik 'Simpan Draft' sendiri juga aman, tinggal ENTER."
+                    f"\n       * Belum punya file sertifikatnya? Ketik 'auto' lalu ENTER untuk"
+                    f"\n         memakai foto dokumentasi sementara (bisa diganti nanti lewat 'Ubah')."
+                    f"\n       * Ketik 'skip' lalu ENTER untuk melewati aktivitas ini."
+                    f"\n{Fore.CYAN}  Tekan ENTER setelah selesai pilih file sertifikat (atau ketik auto/skip): {Style.RESET_ALL}",
+                    end="",
+                )
+                try:
+                    ans = input().strip().lower()
+                except EOFError:
+                    # Non-interactive fallback: pakai foto sementara agar tidak gagal
+                    self.form_filler.attach_fallback_dokumen_pendukung(activity_config)
+                    return "ready"
+
+                if ans == "skip":
+                    return "skip"
+
+                # Cek apakah user sudah terlanjur klik Simpan Draft dan halaman sudah pindah!
+                if "tambahnonkompetisi" not in (self.driver.current_url or "").lower():
+                    self._log("Terdeteksi form sudah tersimpan oleh pengguna — langsung lanjut ke Logbook!")
+                    return "already_saved"
+
+                if ans == "auto":
+                    if self.form_filler.attach_fallback_dokumen_pendukung(activity_config):
+                        self._log("Foto dokumentasi sementara dilampirkan — lanjut Simpan Draft & isi Logbook!")
+                        return "ready"
+                    print(f"{Fore.RED}  [!] Gagal melampirkan foto sementara. Silakan pilih file manual di Chrome.{Style.RESET_ALL}")
+                    continue
+
+                if self.form_filler.has_cert_file_selected():
+                    self._log("File sertifikat terdeteksi! Lanjut Simpan Draft & isi semua Logbook...")
+                    return "ready"
+
+                print(
+                    f"{Fore.YELLOW}  [!] File sertifikat belum terlihat dipilih di Chrome."
+                    f"\n      Pilih file dulu di kotak kuning Chrome lalu tekan ENTER,"
+                    f"\n      atau ketik 'auto' + ENTER jika ingin pakai foto dokumentasi sementara.{Style.RESET_ALL}"
+                )
 
     def _manual_activity_recovery_prompt(self, activity_name: str, error_detail: str) -> bool:
         """

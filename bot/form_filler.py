@@ -57,10 +57,14 @@ class FormFiller:
     #  1. FORM AKTIVITAS (TambahNonKompetisi — #main_form)
     # ═══════════════════════════════════════════════════════════════════════
 
-    def fill_activity_form(self, activity_config: dict[str, Any]) -> bool:
+    def fill_activity_form(self, activity_config: dict[str, Any], cert_mode: str = "manual") -> bool:
         """
-        Isi seluruh field pada form TambahNonKompetisi dengan cepat (~5–10 detik)
+        Isi seluruh field pada form TambahNonKompetisi dengan cepat (~2 detik)
         menggunakan jQuery/Select2 API terverifikasi + dynamic AJAX waits.
+        cert_mode:
+          - 'manual': upload otomatis HANYA jika user menaruh file sertifikat*.pdf/.jpg/.png di docs/;
+                      jika tidak, sorot kolom File agar user memilih sertifikat sendiri di Chrome.
+          - 'auto'  : otomatis melampirkan foto dokumentasi sementara jika belum ada file sertifikat.
         """
         log.info(f"[Form] Mengisi form aktivitas: {activity_config.get('nama_kegiatan')}")
         try:
@@ -127,22 +131,26 @@ class FormFiller:
                 self._set_input_verified("JumlahPeserta", jumlah)
 
             # 15. Dokumen Pendukung — Nama, File (WAJIB 'harus'!), & Link
-            doc_nama = activity_config.get("dokumen_pendukung_nama", "Dokumentasi Kegiatan")
+            doc_nama = activity_config.get("dokumen_pendukung_nama", "Sertifikat Kegiatan")
             doc_link = activity_config.get("dokumen_pendukung_link", "https://ipb.ac.id")
             self._set_input_verified("ListDokumenPendukung_0__Nama", doc_nama)
-
-            doc_file = self.resolve_dokumen_pendukung_file(activity_config, base_dir=self.base_dir)
-            if doc_file:
-                self._upload_file("ListDokumenPendukung_0__File", doc_file)
-                log.info(
-                    "    [i] Dokumen Pendukung (Draft) diisi file lampiran sementara agar langsung tersimpan "
-                    "(bisa diganti sertifikat pribadi lewat tombol 'Ubah' sebelum Finalisasi)"
-                )
-            else:
-                log.warning("    [!] Tidak ada file Dokumen Pendukung ditemukan — portal mungkin meminta upload file")
-
             if doc_link:
                 self._set_input_verified("ListDokumenPendukung_0__Link", doc_link, required=False)
+
+            user_cert = self.find_user_certificate_file(activity_config, base_dir=self.base_dir)
+            if user_cert:
+                self._upload_file("ListDokumenPendukung_0__File", user_cert)
+                log.info(f"    [OK] Sertifikat pribadi ditemukan & diupload otomatis: {Path(user_cert).name}")
+            elif cert_mode == "auto":
+                fallback_doc = self.resolve_dokumen_pendukung_file(activity_config, base_dir=self.base_dir)
+                if fallback_doc:
+                    self._upload_file("ListDokumenPendukung_0__File", fallback_doc)
+                    log.info(
+                        "    [i] Mode auto: Dokumen Pendukung (Draft) diisi foto dokumentasi sementara "
+                        "(bisa diganti sertifikat pribadi lewat tombol 'Ubah' sebelum Finalisasi)"
+                    )
+            else:
+                log.info("    [i] Mode manual sertifikat: menunggu user memilih file sertifikat di Chrome")
 
             # 16. Soft Skills (wajib — tunggu AJAX Kategori selesai lalu pilih semua yang cocok!)
             soft = activity_config.get("soft_skills", "")
@@ -156,6 +164,10 @@ class FormFiller:
                 if not ok_dosen:
                     log.warning(f"    [!] Pembimbing IPB '{pembimbing}' belum terpilih otomatis")
 
+            # Jika mode manual sertifikat & belum ada file terpilih, scroll & sorot kotak File di Chrome
+            if cert_mode != "auto" and not self.has_cert_file_selected():
+                self.highlight_cert_input()
+
             log.info("[Form] Pengisian field form aktivitas selesai")
             return True
 
@@ -163,6 +175,42 @@ class FormFiller:
             log.error(f"[Form] Error mengisi form aktivitas: {type(e).__name__}: {e}")
             self._screenshot("error_activity_form")
             return False
+
+    def has_cert_file_selected(self) -> bool:
+        """Cek apakah input #ListDokumenPendukung_0__File sudah berisi file yang dipilih."""
+        try:
+            val = self.driver.execute_script(
+                "const el = document.getElementById('ListDokumenPendukung_0__File'); return el ? (el.value || '') : '';"
+            )
+            return bool(str(val).strip())
+        except Exception:
+            return False
+
+    def highlight_cert_input(self) -> None:
+        """Scroll ke bagian Dokumen Pendukung dan sorot kotak upload File agar langsung terlihat user."""
+        try:
+            self.driver.execute_script(
+                """
+                const el = document.getElementById('ListDokumenPendukung_0__File');
+                if (!el) return;
+                el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                const box = el.closest('.form-group') || el;
+                box.style.outline = '3px solid #f59e0b';
+                box.style.backgroundColor = '#fef3c7';
+                box.style.padding = '8px';
+                box.style.borderRadius = '6px';
+                """
+            )
+        except Exception:
+            pass
+
+    def attach_fallback_dokumen_pendukung(self, activity_config: dict[str, Any]) -> bool:
+        """Lampirkan foto dokumentasi sementara saat user mengetik 'auto' di prompt upload sertifikat."""
+        fallback_doc = self.resolve_dokumen_pendukung_file(activity_config, base_dir=self.base_dir)
+        if not fallback_doc:
+            return False
+        self._upload_file("ListDokumenPendukung_0__File", fallback_doc)
+        return self.has_cert_file_selected()
 
     def submit_activity_form(self, run_mode: str = "live") -> tuple[bool, str]:
         """
@@ -1152,29 +1200,42 @@ class FormFiller:
         return ""
 
     @staticmethod
+    def find_user_certificate_file(
+        activity_config: dict[str, Any],
+        base_dir: Optional[Path] = None,
+    ) -> Optional[str]:
+        """Cari file sertifikat pribadi user (`*sertifikat*.pdf/.jpg/.jpeg/.png`) di folder docs aktivitas."""
+        root = base_dir or Path(__file__).resolve().parent.parent
+        allowed_exts = {".pdf", ".png", ".jpg", ".jpeg"}
+        docs_folder = activity_config.get("docs_base_folder")
+        if not docs_folder:
+            return None
+        dpath = Path(docs_folder)
+        if not dpath.is_absolute():
+            dpath = root / dpath
+        if dpath.exists() and dpath.is_dir():
+            for f in sorted(dpath.iterdir()):
+                if f.is_file() and f.suffix.lower() in allowed_exts and "sertifikat" in f.stem.lower():
+                    return str(f.resolve())
+        return None
+
+    @staticmethod
     def resolve_dokumen_pendukung_file(
         activity_config: dict[str, Any],
         base_dir: Optional[Path] = None,
     ) -> Optional[str]:
         """
         Cari file lampiran Dokumen Pendukung (wajib 'harus' saat Simpan Draft di TambahNonKompetisi):
-          1. Prioritas 1: File sertifikat pribadi user (`sertifikat*.pdf/.jpg/.jpeg/.png`) di folder `docs_base_folder`
+          1. Prioritas 1: File sertifikat pribadi user (`*sertifikat*.pdf/.jpg/.jpeg/.png`) di `docs_base_folder`
           2. Prioritas 2: File default dari `dokumen_pendukung_file` di config/activities.json
           3. Fallback: Gambar valid pertama yang tersedia di `docs_base_folder` atau `docs/OMB`
         """
         root = base_dir or Path(__file__).resolve().parent.parent
         allowed_exts = {".pdf", ".png", ".jpg", ".jpeg"}
 
-        # 1. Cek jika user menaruh sertifikat pribadi (mis. sertifikat_omb.pdf / sertifikat.png)
-        docs_folder = activity_config.get("docs_base_folder")
-        if docs_folder:
-            dpath = Path(docs_folder)
-            if not dpath.is_absolute():
-                dpath = root / dpath
-            if dpath.exists() and dpath.is_dir():
-                for f in sorted(dpath.iterdir()):
-                    if f.is_file() and f.suffix.lower() in allowed_exts and "sertifikat" in f.stem.lower():
-                        return str(f.resolve())
+        user_cert = FormFiller.find_user_certificate_file(activity_config, base_dir=root)
+        if user_cert:
+            return user_cert
 
         # 2. Cek file default di config/activities.json
         cfg_file = activity_config.get("dokumen_pendukung_file")
@@ -1186,6 +1247,7 @@ class FormFiller:
                 return str(fpath.resolve())
 
         # 3. Fallback ke gambar valid pertama di folder docs aktivitas atau docs/OMB
+        docs_folder = activity_config.get("docs_base_folder")
         fallback_dirs = []
         if docs_folder:
             dp = Path(docs_folder)

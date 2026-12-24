@@ -194,7 +194,16 @@ def run_interactive_wizard(
     else:
         print(f"\n   {Fore.GREEN}[i] Pembimbing OMB/MPKMB otomatis diatur ke: Pak Muh. Faturokhman{Style.RESET_ALL}")
 
-    # 4. Sumber data logbook
+    # 4. Lampiran Sertifikat saat membuat aktivitas baru
+    print(f"\n{Fore.CYAN}{step_no}. Lampiran Sertifikat (hanya dipakai jika aktivitas belum ada di portal):{Style.RESET_ALL}")
+    print("   [1] Pilih file sertifikat sendiri di Chrome (bot isi semua form lain dulu,")
+    print("       sorot kolom File, lalu pause sampai kamu pilih sertifikat & tekan ENTER) [Tekan ENTER = Default]")
+    print("   [2] Otomatis pakai foto dokumentasi sementara (bisa diganti sertifikat lewat 'Ubah' sebelum Finalisasi)")
+    cert_choice = _prompt("   Pilihan (1/2)", default="1")
+    cert_mode = "auto" if cert_choice == "2" else "manual"
+    step_no += 1
+
+    # 5. Sumber data logbook
     print(f"\n{Fore.CYAN}{step_no}. Sumber data isi logbook:{Style.RESET_ALL}")
     print("   [1] Data bawaan siap pakai (OMB & 7 Habits lokal)  [Tekan ENTER = Default]")
     print("   [2] Link Google Sheet publik sendiri (Anyone with the link)")
@@ -204,7 +213,7 @@ def run_interactive_wizard(
         sheet_url = _prompt("   Paste link Google Sheet publik kamu")
     step_no += 1
 
-    # 5. Mode eksekusi
+    # 6. Mode eksekusi
     print(f"\n{Fore.CYAN}{step_no}. Mode jalankan:{Style.RESET_ALL}")
     print("   [1] LIVE — Isi & langsung simpan ke Student Portal  [Tekan ENTER = Default]")
     print("   [2] DRY RUN — Simulasi saja (tidak klik simpan)")
@@ -217,6 +226,7 @@ def run_interactive_wizard(
         "display_name": display_name,
         "activities": chosen_activities,
         "pembimbing_ipb_by_activity": pembimbing_by_activity,
+        "cert_mode": cert_mode,
     }
 
     if is_append and existing_users:

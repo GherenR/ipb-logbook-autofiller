@@ -14,7 +14,7 @@
    - **Linux**: buka Terminal di folder hasil ekstrak → ketik `chmod +x run.sh && ./run.sh`
 4. Ikuti pertanyaan singkat di layar (**Username Student Portal IPB** tanpa `@apps.ipb.ac.id` — **bukan NIM**, password, pilih OMB / 7 Habits) → **Chrome terbuka & mengisi otomatis sampai selesai!**
 
-> 💡 **Belum bikin aktivitas OMB / 7 Habits di portal?** Tenang — bot otomatis membuatkannya dalam ~3 detik sebagai **Draft (tidak pernah otomatis Finalisasi)** lengkap dengan lampiran dokumen pendukung sementara, lalu langsung mengisi semua logbooknya! Nanti sebelum Finalisasi manual, kamu bebas mengganti lampiran dengan sertifikat pribadimu lewat tombol **Ubah** (atau taruh `sertifikat_omb.pdf` / `sertifikat_7habits.pdf` di folder `docs/OMB/` atau `docs/7Habits/` sebelum menjalankan bot).
+> 💡 **Belum bikin aktivitas OMB / 7 Habits di portal?** Tenang — bot otomatis mengisi seluruh form Tambah Aktivitas dalam ~2 detik sebagai **Draft (tidak pernah otomatis Finalisasi)**, menyorot kolom **File Sertifikat** agar kamu bisa pilih file sertifikatmu sendiri di Chrome → tekan **ENTER** *(atau ketik `auto` jika belum punya sertifikatnya)* → lalu bot otomatis menyimpan Draft dan langsung mengisi semua logbooknya!
 
 ---
 
@@ -70,8 +70,9 @@ Saat pertama kali dijalankan, bot akan menanyakan:
 1. **Username Student Portal IPB** *(bagian depan sebelum `@apps.ipb.ac.id`, **BUKAN NIM** — contoh: `budi123`)* & **Password** *(saat mengetik password, layar memang terlihat kosong/tanpa bintang demi keamanan — langsung ketik lalu tekan Enter)*.
 2. **Aktivitas yang ingin diisi**: `OMB + 7 Habits` *(default)*, `OMB saja`, atau `7 Habits saja`.
 3. **Dosen Pembimbing IPB**: untuk **OMB/MPKMB** otomatis selalu **Pak Muh. Faturokhman**; khusus **7 Habits**, kamu bisa pilih `[1]` Pak Muh. Faturokhman *(tekan Enter langsung)* atau `[2]` ketik nama dosen/PJK sendiri.
-4. **Sumber Data**: tekan **Enter** untuk langsung memakai data bawaan (`OMB` & `7 Habits`), atau masukkan link Google Sheet publik milikmu sendiri.
-5. **Mode**: pilih `LIVE` untuk langsung simpan, atau `DRY RUN` jika ingin simulasi dulu.
+4. **Lampiran Sertifikat** *(jika aktivitas belum ada di portal)*: pilih **`[1]` Upload manual di Chrome** *(Default — bot isi semua field lain, sorot kotak File sertifikat di Chrome, lalu tunggu kamu pilih file & tekan ENTER)* atau **`[2]` Otomatis pakai foto dokumentasi sementara** *(bisa diganti nanti lewat tombol Ubah sebelum Finalisasi)*.
+5. **Sumber Data**: tekan **Enter** untuk langsung memakai data bawaan (`OMB` & `7 Habits`), atau masukkan link Google Sheet publik milikmu sendiri.
+6. **Mode**: pilih `LIVE` untuk langsung simpan (**Draft saja, tidak otomatis Finalisasi**), atau `DRY RUN` jika ingin simulasi dulu.
 
 Setelah itu Chrome akan terbuka otomatis, login, membuat aktivitas jika belum ada, lalu mengisi semua logbook sampai selesai!
 Setelah **Laporan Akhir** tampil, jendela Chrome tetap terbuka agar kamu bisa cek hasil (Quality Check). Tekan **ENTER** di terminal untuk menutup browser.
@@ -147,7 +148,8 @@ Bisa dijalankan langsung setelah `run.bat` / `./run.sh` atau via Python di `.ven
 | `run.bat --activity OMB` | Hanya proses OMB (atau `--activity 7Habits`) |
 | `run.bat --user "Nama"` | Hanya jalankan 1 akun tertentu dari `config/users.json` |
 | `run.bat --slow` | Mode lebih pelan (cocok jika internet kampus/WiFi lambat) |
-| `run.bat --no-docs` | Lewati semua upload foto dokumentasi |
+| `run.bat --no-docs` | Lewati semua upload foto dokumentasi logbook |
+| `run.bat --auto-cert` | Otomatis pakai foto sementara untuk sertifikat aktivitas baru (tanpa pause) |
 | `run.bat --auto-close` | Langsung tutup Chrome setelah selesai tanpa menunggu ENTER |
 | `run.bat --sheet-url "URL"` | Ambil data dari link Google Sheet publik sekali jalan |
 
