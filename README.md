@@ -195,7 +195,8 @@ logbook-otomasi/
 | **Python tidak ditemukan** (Windows) | Install ulang Python 3.10+ dari [python.org](https://www.python.org/downloads/) dan **centang "Add python.exe to PATH"**. |
 | **Gagal membuka Chrome** | Pastikan Google Chrome versi terbaru sudah terinstall di laptop kamu. |
 | **Muncul CAPTCHA / gagal login otomatis** | Jangan panik — login manual langsung di jendela Chrome yang terbuka, lalu kembali ke terminal dan tekan **ENTER**. |
-| **Form Tambah Aktivitas ditolak portal** | Bot akan menampilkan alasan error dari portal dan menjeda proses. Lengkapi field merah di Chrome → klik **Simpan Draft** → tekan **ENTER** di terminal, bot akan otomatis melanjutkan isi semua logbook! |
+| **Aktivitas sudah tersimpan (Draft) tapi logbook belum sempat terisi / terhenti** | Cukup pastikan aktivitasnya sudah diklik **Simpan Draft** di portal, lalu **jalankan ulang program** (`run.bat` → tekan **ENTER** di Menu Cepat). Bot otomatis mendeteksi aktivitas yang sudah tersimpan (tidak bikin dobel) dan langsung masuk mengisi semua logbook yang belum terisi! |
+| **Form Tambah Aktivitas ditolak portal** | Bot akan menampilkan alasan error dari portal dan menjeda proses. Lengkapi field merah di Chrome → klik **Simpan Draft** → tekan **ENTER** di terminal (atau jalankan ulang program), bot akan otomatis melanjutkan isi semua logbook! |
 | **Internet lambat / sering timeout** | Jalankan dengan mode pelan: `run.bat --slow` (atau `./run.sh --slow`). |
 | **macOS memblokir `run.command`** | Jalankan di Terminal: `chmod +x run.command && ./run.command`. |
 | **Detail error & screenshot** | Semua log tersimpan di `logs/logbook_bot.log` dan screenshot error ada di `logs/errors/`. |
@@ -208,6 +209,18 @@ logbook-otomasi/
 <summary><b>Kalau saya belum menambahkan aktivitas OMB / 7 Habits di portal gimana?</b></summary>
 
 Aman! Bot akan otomatis mendeteksi bahwa aktivitas belum ada, membuka halaman `Tambah Non-Kompetisi`, mengisi semua field wajib (termasuk Soft Skills, Kota/Kabupaten, dan Pembimbing IPB) dalam beberapa detik, menyimpannya, lalu langsung mengisi seluruh entri logbooknya.
+</details>
+
+<details>
+<summary><b>Kalau bot berhenti di tengah jalan (misal baru bikin aktivitas atau logbook baru terisi sebagian), harus gimana?</b></summary>
+
+Cukup pastikan aktivitas di Chrome sudah diklik **Simpan Draft**, lalu **jalankan ulang program** (`run.bat` / `./run.command` / `./run.sh` → tekan **ENTER** di Menu Cepat). Bot otomatis membaca aktivitas yang sudah tersimpan dan melewati (`[Skip]`) entri logbook yang sudah ada, lalu melanjutkan sisanya tanpa bikin dobel!
+</details>
+
+<details>
+<summary><b>Apakah bot otomatis klik Finalisasi?</b></summary>
+
+**Tidak pernah.** Bot hanya menyimpan sebagai **Draft** dan menahan Chrome tetap terbuka di akhir (mode QC) agar kamu bisa cek ulang semua isi & lampiran sertifikat, lalu klik **Finalisasi** manual sendiri kalau sudah yakin.
 </details>
 
 <details>
