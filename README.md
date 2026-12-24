@@ -69,7 +69,7 @@ chmod +x run.sh
 Saat pertama kali dijalankan, bot akan menanyakan:
 1. **Username Student Portal IPB** *(bagian depan sebelum `@apps.ipb.ac.id`, **BUKAN NIM** — contoh: `budi123`)* & **Password** *(saat mengetik password, layar memang terlihat kosong/tanpa bintang demi keamanan — langsung ketik lalu tekan Enter)*.
 2. **Aktivitas yang ingin diisi**: `OMB + 7 Habits` *(default)*, `OMB saja`, atau `7 Habits saja`.
-3. **Nama Dosen Pembimbing / PJK IPB**: tekan **Enter** untuk memakai default (`Faturokhman`), atau ketik nama pembimbingmu jika berbeda.
+3. **Dosen Pembimbing IPB**: untuk **OMB/MPKMB** otomatis selalu **Pak Muh. Faturokhman**; khusus **7 Habits**, kamu bisa pilih `[1]` Pak Muh. Faturokhman *(tekan Enter langsung)* atau `[2]` ketik nama dosen/PJK sendiri.
 4. **Sumber Data**: tekan **Enter** untuk langsung memakai data bawaan (`OMB` & `7 Habits`), atau masukkan link Google Sheet publik milikmu sendiri.
 5. **Mode**: pilih `LIVE` untuk langsung simpan, atau `DRY RUN` jika ingin simulasi dulu.
 
@@ -114,14 +114,20 @@ Kalau kelompokmu punya Google Sheet sendiri:
        "password": "password_1",
        "display_name": "Nama 1",
        "activities": ["OMB", "7Habits"],
-       "pembimbing_ipb": "Faturokhman"
+       "pembimbing_ipb_by_activity": {
+         "OMB": "Faturokhman",
+         "7Habits": "Faturokhman"
+       }
      },
      {
        "username": "username_ipb_2",
        "password": "password_2",
        "display_name": "Nama 2",
        "activities": ["OMB", "7Habits"],
-       "pembimbing_ipb": "Faturokhman"
+       "pembimbing_ipb_by_activity": {
+         "OMB": "Faturokhman",
+         "7Habits": "Nama Dosen 7 Habits Lain"
+       }
      }
    ]
    ```

@@ -169,6 +169,19 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
         self.assertEqual(normalize_ipb_username("budi123@apps.ipb.ac.id"), "budi123")
         self.assertEqual(normalize_ipb_username("  budi123  "), "budi123")
 
+    def test_resolve_user_pembimbing_per_activity(self):
+        from main import resolve_user_pembimbing
+
+        user_split = {
+            "pembimbing_ipb_by_activity": {"OMB": "Faturokhman", "7Habits": "Suryadi"}
+        }
+        self.assertEqual(resolve_user_pembimbing(user_split, "OMB", "Faturokhman"), "Faturokhman")
+        self.assertEqual(resolve_user_pembimbing(user_split, "7Habits", "Faturokhman"), "Suryadi")
+
+        user_legacy = {"pembimbing_ipb": "Budi"}
+        self.assertEqual(resolve_user_pembimbing(user_legacy, "7Habits", "Faturokhman"), "Budi")
+        self.assertEqual(resolve_user_pembimbing({}, "OMB", "Faturokhman"), "Faturokhman")
+
 
 class TestCrossPlatformAndSecurityAudit(unittest.TestCase):
     def test_no_hardcoded_personal_paths_or_windows_only_apis(self):

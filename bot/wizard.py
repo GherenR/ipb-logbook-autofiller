@@ -153,29 +153,60 @@ def run_interactive_wizard(
     else:
         chosen_activities = [k for k in ("OMB", "7Habits") if k in activities] or list(activities.keys())
 
-    # 3. Pembimbing IPB (dipakai jika aktivitas belum ada di portal)
+    # 3. Pembimbing IPB (OMB/MPKMB selalu otomatis Pak Muh. Faturokhman; 7 Habits bisa pilih)
     default_pembimbing = (
         activities.get("OMB", {}).get("pembimbing_ipb")
         or activities.get("7Habits", {}).get("pembimbing_ipb")
         or "Faturokhman"
     )
-    pembimbing = _prompt(
-        "5. Nama Dosen Pembimbing / PJK IPB (jika aktivitas belum dibuat)",
-        default=default_pembimbing,
-    )
+    pembimbing_by_activity: dict[str, str] = {"OMB": default_pembimbing}
+
+    step_no = 5
+    if "7Habits" in chosen_activities:
+        print(f"\n{Fore.CYAN}{step_no}. Dosen Pembimbing IPB untuk 7 Habits (jika aktivitas belum dibuat):{Style.RESET_ALL}")
+        if "OMB" in chosen_activities:
+            print(f"   {Fore.YELLOW}(Catatan: Untuk OMB/MPKMB selalu otomatis Pak Muh. Faturokhman){Style.RESET_ALL}")
+        print("   [1] Pak Muh. Faturokhman  [Tekan ENTER langsung = Default]")
+        print("   [2] Dosen / PJK lain (ketik nama dosennya sendiri)")
+        dosen_choice = _prompt("   Pilihan (1/2)", default="1")
+        if dosen_choice == "1":
+            pembimbing_7h = default_pembimbing
+        elif dosen_choice == "2":
+            print(
+                f"   {Fore.YELLOW}(Ketik minimal 3 huruf nama dosen tanpa gelar, "
+                f"contoh: Budi Santoso atau nama belakangnya saja){Style.RESET_ALL}"
+            )
+            custom_dosen = ""
+            while len(custom_dosen) < 3:
+                custom_dosen = _prompt("   Nama Dosen Pembimbing 7 Habits")
+                if len(custom_dosen) < 3:
+                    print(f"   {Fore.YELLOW}Masukkan minimal 3 huruf agar portal bisa mencari namanya.{Style.RESET_ALL}")
+            pembimbing_7h = custom_dosen
+        elif len(dosen_choice) >= 3:
+            # Jika user langsung mengetik nama dosen di prompt 1/2, terima langsung
+            pembimbing_7h = dosen_choice
+            print(f"   {Fore.GREEN}[i] Memakai Dosen Pembimbing 7 Habits: {pembimbing_7h}{Style.RESET_ALL}")
+        else:
+            pembimbing_7h = default_pembimbing
+
+        pembimbing_by_activity["7Habits"] = pembimbing_7h
+        step_no += 1
+    else:
+        print(f"\n   {Fore.GREEN}[i] Pembimbing OMB/MPKMB otomatis diatur ke: Pak Muh. Faturokhman{Style.RESET_ALL}")
 
     # 4. Sumber data logbook
-    print(f"\n{Fore.CYAN}6. Sumber data isi logbook:{Style.RESET_ALL}")
-    print("   [1] Data bawaan siap pakai (OMB & 7 Habits lokal)  [Default]")
+    print(f"\n{Fore.CYAN}{step_no}. Sumber data isi logbook:{Style.RESET_ALL}")
+    print("   [1] Data bawaan siap pakai (OMB & 7 Habits lokal)  [Tekan ENTER = Default]")
     print("   [2] Link Google Sheet publik sendiri (Anyone with the link)")
     src_choice = _prompt("   Pilihan (1/2)", default="1")
     sheet_url = ""
     if src_choice == "2":
         sheet_url = _prompt("   Paste link Google Sheet publik kamu")
+    step_no += 1
 
     # 5. Mode eksekusi
-    print(f"\n{Fore.CYAN}7. Mode jalankan:{Style.RESET_ALL}")
-    print("   [1] LIVE — Isi & langsung simpan ke Student Portal  [Default]")
+    print(f"\n{Fore.CYAN}{step_no}. Mode jalankan:{Style.RESET_ALL}")
+    print("   [1] LIVE — Isi & langsung simpan ke Student Portal  [Tekan ENTER = Default]")
     print("   [2] DRY RUN — Simulasi saja (tidak klik simpan)")
     mode_choice = _prompt("   Pilihan (1/2)", default="1")
     run_mode = "dry_run" if mode_choice == "2" else "live"
@@ -185,7 +216,7 @@ def run_interactive_wizard(
         "password": password,
         "display_name": display_name,
         "activities": chosen_activities,
-        "pembimbing_ipb": pembimbing,
+        "pembimbing_ipb_by_activity": pembimbing_by_activity,
     }
 
     if is_append and existing_users:

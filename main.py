@@ -88,6 +88,22 @@ def load_json(path: Path, required: bool = True, allow_corrupt: bool = False) ->
         sys.exit(1)
 
 
+def resolve_user_pembimbing(user_config: dict[str, Any], act_key: str, default_pembimbing: str) -> str:
+    """
+    Tentukan nama Dosen Pembimbing IPB per aktivitas:
+      1. Cek `pembimbing_ipb_by_activity[act_key]` (mendukung OMB=Faturokhman & 7Habits=custom)
+      2. Fallback ke `pembimbing_ipb` lama jika diset manual di users.json
+      3. Fallback ke default dari config/activities.json
+    """
+    by_act = user_config.get("pembimbing_ipb_by_activity")
+    if isinstance(by_act, dict):
+        val = str(by_act.get(act_key, "") or "").strip()
+        if val:
+            return val
+    legacy = str(user_config.get("pembimbing_ipb", "") or "").strip()
+    return legacy or default_pembimbing
+
+
 def load_all_configs() -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
     users_raw = load_json(BASE_DIR / "config" / "users.json", required=False, allow_corrupt=True)
     users: list[dict[str, Any]] = users_raw if isinstance(users_raw, list) else []
@@ -173,15 +189,14 @@ def run_user_worker(
             return result
 
         # 3. Proses setiap aktivitas
-        user_pembimbing = str(user_config.get("pembimbing_ipb", "") or "").strip()
-
         for act_idx, act_key in enumerate(activity_keys):
             if act_key not in loaded_data:
                 continue
 
             act_config = copy.deepcopy(activities[act_key])
-            if user_pembimbing:
-                act_config["pembimbing_ipb"] = user_pembimbing
+            act_config["pembimbing_ipb"] = resolve_user_pembimbing(
+                user_config, act_key, str(act_config.get("pembimbing_ipb", "Faturokhman"))
+            )
 
             act_name = act_config.get("nama_kegiatan", act_key)
             rows = loaded_data[act_key]

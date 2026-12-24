@@ -4,6 +4,9 @@
     "password": "masukkan_password_portal_ipb",
     "display_name": "Nama Kamu",
     "activities": ["OMB", "7Habits"],
-    "pembimbing_ipb": "Faturokhman"
+    "pembimbing_ipb_by_activity": {
+      "OMB": "Faturokhman",
+      "7Habits": "Faturokhman"
+    }
   }
 ]
