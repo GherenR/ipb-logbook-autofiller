@@ -146,7 +146,7 @@ def parse_csv_rows(csv_text: str, start_from_row: int = 1, source_label: str = "
 
         records.append(row_dict)
 
-    offset = max(0, int(start_from_row) - 1)
+    offset = max(0, start_from_row - 1)
     if offset > 0:
         records = records[offset:]
 

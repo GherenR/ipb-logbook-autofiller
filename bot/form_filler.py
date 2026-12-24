@@ -663,14 +663,11 @@ class FormFiller:
     #  3. VERIFIED FIELD HELPERS (INSTAN, AMAN, LINTAS OS)
     # ═══════════════════════════════════════════════════════════════════════
 
-    def _set_input_verified(self, field_id: str, value: str, required: bool = True) -> bool:
+    def _set_input_verified(self, field_id: str, value: Optional[str], required: bool = True) -> bool:
         """
         Isi <input>/<textarea> secara instan via arguments[1] + event dispatch,
         lalu VERIFIKASI nilainya benar-benar tersimpan di DOM (fallback ke send_keys jika perlu).
         """
-        if value is None:
-            return True
-        value = str(value)
         if not value:
             return True
 

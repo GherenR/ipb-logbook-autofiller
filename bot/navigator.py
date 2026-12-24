@@ -62,11 +62,11 @@ INDO_MONTHS = {
 class Navigator:
     """Navigasi halaman untuk satu instance BotBrowser."""
 
-    def __init__(self, browser, form_filler=None):
+    def __init__(self, browser: Any, form_filler: Optional[Any] = None):
         self.browser = browser
         self.driver = browser.driver
         self.wait = browser.wait
-        self.form_filler = form_filler
+        self.form_filler: Optional[Any] = form_filler
         self.display_name = browser.user_config.get(
             "display_name", browser.user_config.get("username", "?")
         )
@@ -570,12 +570,15 @@ class Navigator:
         sebelum bot menekan 'Simpan Draft' dan lanjut mengisi seluruh logbook.
         Returns: 'ready' | 'already_saved' | 'skip'
         """
+        filler = self.form_filler
+        if filler is None:
+            return "skip"
         act_name = activity_config.get("nama_kegiatan", "Aktivitas")
         with INPUT_LOCK:
             while True:
                 # Fokuskan ulang kotak File di Chrome jika masih di halaman TambahNonKompetisi
                 if "tambahnonkompetisi" in (self.driver.current_url or "").lower():
-                    self.form_filler.highlight_cert_input()
+                    filler.highlight_cert_input()
 
                 print(
                     f"\n{Fore.YELLOW}{'=' * 66}"
@@ -598,7 +601,7 @@ class Navigator:
                     ans = input().strip().lower()
                 except EOFError:
                     # Non-interactive fallback: pakai foto sementara agar tidak gagal
-                    self.form_filler.attach_fallback_dokumen_pendukung(activity_config)
+                    filler.attach_fallback_dokumen_pendukung(activity_config)
                     return "ready"
 
                 if ans == "skip":
@@ -610,13 +613,13 @@ class Navigator:
                     return "already_saved"
 
                 if ans == "auto":
-                    if self.form_filler.attach_fallback_dokumen_pendukung(activity_config):
+                    if filler.attach_fallback_dokumen_pendukung(activity_config):
                         self._log("Foto dokumentasi sementara dilampirkan — lanjut Simpan Draft & isi Logbook!")
                         return "ready"
                     print(f"{Fore.RED}  [!] Gagal melampirkan foto sementara. Silakan pilih file manual di Chrome.{Style.RESET_ALL}")
                     continue
 
-                if self.form_filler.has_cert_file_selected():
+                if filler.has_cert_file_selected():
                     self._log("File sertifikat terdeteksi! Lanjut Simpan Draft & isi semua Logbook...")
                     return "ready"
 

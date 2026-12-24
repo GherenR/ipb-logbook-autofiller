@@ -237,7 +237,7 @@ def run_user_worker(
             # Hitung frekuensi per tanggal agar skip duplikat akurat untuk hari dengan >1 kegiatan
             date_counts: dict[str, int] = {}
             for r in rows:
-                t = str(r.get("Tanggal", "")).strip()
+                t = r.get("Tanggal", "").strip()
                 date_counts[t] = date_counts.get(t, 0) + 1
 
             existing_dates = navigator.get_existing_logbook_dates()
@@ -252,8 +252,8 @@ def run_user_worker(
 
             locked_notice = ""
             for idx, row_dict in enumerate(rows):
-                tanggal = str(row_dict.get("Tanggal", "")).strip()
-                jam_mulai = filler.format_time(str(row_dict.get("Jam Mulai", "")).strip())
+                tanggal = row_dict.get("Tanggal", "").strip()
+                jam_mulai = filler.format_time(row_dict.get("Jam Mulai", "").strip())
                 entry_key = f"{tanggal}_{jam_mulai}"
 
                 already_filled = entry_key in existing_dates or (
@@ -371,7 +371,8 @@ def print_banner(users: list[dict[str, Any]], activity_keys: list[str], run_mode
     print(f"{'=' * 64}{Style.RESET_ALL}")
     print(f"  Mode      : {mode_color}{run_mode.upper()}{Style.RESET_ALL}  |  Kecepatan: {speed_label}")
     print(f"  Data      : {data_label}")
-    print(f"  Akun      : {len(users)} ({', '.join(u.get('display_name', u['username']) for u in users)})")
+    account_labels = ", ".join(str(u.get("display_name") or u.get("username", "?")) for u in users)
+    print(f"  Akun      : {len(users)} ({account_labels})")
     print(f"  Aktivitas : {', '.join(activity_keys)}")
     print(f"  Waktu     : {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}")
     print(f"{Fore.CYAN}{'=' * 64}{Style.RESET_ALL}\n")
