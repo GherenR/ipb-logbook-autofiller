@@ -161,9 +161,13 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
             self.assertIsNone(load_json(bad, required=False, allow_corrupt=True))
 
     def test_needs_wizard(self):
+        from bot.wizard import normalize_ipb_username
+
         self.assertTrue(needs_wizard([]))
-        self.assertTrue(needs_wizard([{"username": "masukkan_username_atau_nim_ipb", "password": "abc"}]))
+        self.assertTrue(needs_wizard([{"username": "masukkan_username_portal_ipb", "password": "abc"}]))
         self.assertFalse(needs_wizard([{"username": "budi123", "password": "secret"}]))
+        self.assertEqual(normalize_ipb_username("budi123@apps.ipb.ac.id"), "budi123")
+        self.assertEqual(normalize_ipb_username("  budi123  "), "budi123")
 
 
 class TestCrossPlatformAndSecurityAudit(unittest.TestCase):

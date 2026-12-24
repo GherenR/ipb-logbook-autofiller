@@ -349,25 +349,25 @@ def print_banner(users: list[dict[str, Any]], activity_keys: list[str], run_mode
     speed_label = "LAMBAT (--slow)" if slow_mode else "CEPAT & AMAN"
     data_label = "Google Sheet Publik" if sheet_url else "CSV Lokal (data/omb.csv & data/7habits.csv)"
 
-    print(f"\n{Fore.CYAN}{'═' * 62}")
-    print("   🤖 IPB Logbook Kampus Merdeka — Auto Filler v4.0")
-    print(f"{'═' * 62}{Style.RESET_ALL}")
+    print(f"\n{Fore.CYAN}{'=' * 64}")
+    print("   IPB Logbook Kampus Merdeka — Auto Filler v4.0")
+    print(f"{'=' * 64}{Style.RESET_ALL}")
     print(f"  Mode      : {mode_color}{run_mode.upper()}{Style.RESET_ALL}  |  Kecepatan: {speed_label}")
     print(f"  Data      : {data_label}")
     print(f"  Akun      : {len(users)} ({', '.join(u.get('display_name', u['username']) for u in users)})")
     print(f"  Aktivitas : {', '.join(activity_keys)}")
     print(f"  Waktu     : {datetime.now().strftime('%d/%m/%Y %H:%M:%S')}")
-    print(f"{Fore.CYAN}{'═' * 62}{Style.RESET_ALL}\n")
+    print(f"{Fore.CYAN}{'=' * 64}{Style.RESET_ALL}\n")
 
 
 def print_report(results: list[dict[str, Any]]) -> None:
-    print(f"\n{Fore.CYAN}{'═' * 62}")
-    print("                      📊 LAPORAN AKHIR")
-    print(f"{'═' * 62}{Style.RESET_ALL}\n")
+    print(f"\n{Fore.CYAN}{'=' * 64}")
+    print("                        LAPORAN AKHIR")
+    print(f"{'=' * 64}{Style.RESET_ALL}\n")
 
     for r in results:
         user = r.get("user", "?")
-        status = f"{Fore.GREEN}✓ SUKSES{Style.RESET_ALL}" if r.get("success") else f"{Fore.RED}✗ ADA KENDALA{Style.RESET_ALL}"
+        status = f"{Fore.GREEN}[SUKSES]{Style.RESET_ALL}" if r.get("success") else f"{Fore.RED}[ADA KENDALA]{Style.RESET_ALL}"
         print(f"  {Fore.CYAN}{user}{Style.RESET_ALL}: {status}")
         for act_key, act_r in r.get("activities", {}).items():
             if "reason" in act_r:
@@ -387,7 +387,7 @@ def print_report(results: list[dict[str, Any]]) -> None:
             print(f"    {Fore.RED}Error: {err}{Style.RESET_ALL}")
         print()
 
-    print(f"{Fore.CYAN}{'═' * 62}{Style.RESET_ALL}")
+    print(f"{Fore.CYAN}{'=' * 64}{Style.RESET_ALL}")
     print(f"  Log lengkap: {LOG_FILE}\n")
 
 
@@ -533,8 +533,8 @@ def main() -> None:
 
         if active_browsers:
             print(
-                f"{Fore.GREEN}🔍 {len(active_browsers)} jendela Chrome tetap terbuka agar kamu bisa cek hasil (QC)."
-                f"\n   Tekan ENTER di sini kapan saja untuk menutup semua browser...{Style.RESET_ALL}"
+                f"{Fore.GREEN}[QC] {len(active_browsers)} jendela Chrome tetap terbuka agar kamu bisa cek hasil."
+                f"\n     Tekan ENTER di sini kapan saja untuk menutup semua browser...{Style.RESET_ALL}"
             )
             try:
                 input()

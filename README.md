@@ -12,7 +12,7 @@
    - **Windows**: klik 2x file **`run.bat`**
    - **macOS**: buka Terminal di folder hasil ekstrak → ketik `chmod +x run.command && ./run.command`
    - **Linux**: buka Terminal di folder hasil ekstrak → ketik `chmod +x run.sh && ./run.sh`
-4. Ikuti pertanyaan singkat di layar (NIM/username IPB, password, pilih OMB / 7 Habits) → **Chrome terbuka & mengisi otomatis sampai selesai!**
+4. Ikuti pertanyaan singkat di layar (**Username Student Portal IPB** tanpa `@apps.ipb.ac.id` — **bukan NIM**, password, pilih OMB / 7 Habits) → **Chrome terbuka & mengisi otomatis sampai selesai!**
 
 > 💡 **Belum bikin aktivitas OMB / 7 Habits di portal?** Tenang — bot otomatis membuatkannya dalam ~3 detik lalu langsung mengisi semua logbooknya!
 
@@ -67,7 +67,7 @@ chmod +x run.sh
 
 ### 3. Ikuti Panduan Singkat di Layar (Wizard)
 Saat pertama kali dijalankan, bot akan menanyakan:
-1. **Username / NIM** & **Password** Student Portal IPB *(ketikan password disembunyikan demi keamanan)*.
+1. **Username Student Portal IPB** *(bagian depan sebelum `@apps.ipb.ac.id`, **BUKAN NIM** — contoh: `budi123`)* & **Password** *(saat mengetik password, layar memang terlihat kosong/tanpa bintang demi keamanan — langsung ketik lalu tekan Enter)*.
 2. **Aktivitas yang ingin diisi**: `OMB + 7 Habits` *(default)*, `OMB saja`, atau `7 Habits saja`.
 3. **Nama Dosen Pembimbing / PJK IPB**: tekan **Enter** untuk memakai default (`Faturokhman`), atau ketik nama pembimbingmu jika berbeda.
 4. **Sumber Data**: tekan **Enter** untuk langsung memakai data bawaan (`OMB` & `7 Habits`), atau masukkan link Google Sheet publik milikmu sendiri.
@@ -110,14 +110,14 @@ Kalau kelompokmu punya Google Sheet sendiri:
    ```json
    [
      {
-       "username": "nim_user_1",
+       "username": "username_ipb_1",
        "password": "password_1",
        "display_name": "Nama 1",
        "activities": ["OMB", "7Habits"],
        "pembimbing_ipb": "Faturokhman"
      },
      {
-       "username": "nim_user_2",
+       "username": "username_ipb_2",
        "password": "password_2",
        "display_name": "Nama 2",
        "activities": ["OMB", "7Habits"],

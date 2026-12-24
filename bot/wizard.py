@@ -2,8 +2,9 @@
 bot/wizard.py
 ─────────────
 Interactive CLI Wizard & Quick Menu ramah pemula:
-  - Pengguna pertama kali: dipandu setup 1 menit (NIM, password, aktivitas, pembimbing, mode).
-  - Pengguna yang sudah pernah menjalankan: langsung tampil Quick Menu 1 tombol
+  - Pengguna pertama kali: dipandu setup 1 menit (Username Student Portal IPB, password,
+    aktivitas, pembimbing, mode).
+  - Pengguna yang sudah pernah menjalankan: langsung tampil Menu Cepat 1 tombol
     (Enter untuk jalan cepat, atau ubah akun / dry-run / tambah akun multi-user).
 """
 
@@ -19,7 +20,20 @@ PLACEHOLDER_USERNAMES = {
     "your_nim_or_username",
     "nim_user1",
     "masukkan_username_atau_nim_ipb",
+    "masukkan_username_portal_ipb",
 }
+
+
+def normalize_ipb_username(raw: str) -> str:
+    """
+    Bersihkan input username Student Portal IPB.
+    Jika pengguna telanjur mengetik email lengkap ('budi123@apps.ipb.ac.id'),
+    otomatis ambil bagian sebelum '@' agar tetap berhasil login.
+    """
+    cleaned = (raw or "").strip()
+    if "@" in cleaned and cleaned.lower().endswith(("ipb.ac.id", "apps.ipb.ac.id")):
+        cleaned = cleaned.split("@", 1)[0].strip()
+    return cleaned
 
 
 def needs_wizard(users: list[dict[str, Any]]) -> bool:
@@ -42,14 +56,15 @@ def _prompt(label: str, default: str = "") -> str:
 
 
 def _prompt_password(label: str) -> str:
+    print(f"   {Fore.YELLOW}(Saat diketik, layar memang terlihat kosong/tanpa bintang demi keamanan — ketik saja lalu ENTER){Style.RESET_ALL}")
     while True:
         try:
-            pwd = getpass.getpass(f"{Fore.CYAN}{label} (ketikan disembunyikan): {Style.RESET_ALL}")
+            pwd = getpass.getpass(f"{Fore.CYAN}{label}: {Style.RESET_ALL}")
         except (EOFError, Exception):
             pwd = input(f"{Fore.CYAN}{label}: {Style.RESET_ALL}")
         if pwd.strip():
             return pwd
-        print(f"{Fore.YELLOW}  Password tidak boleh kosong, coba lagi.{Style.RESET_ALL}")
+        print(f"{Fore.YELLOW}   Password tidak boleh kosong, coba lagi.{Style.RESET_ALL}")
 
 
 def run_quick_menu(
@@ -67,9 +82,9 @@ def run_quick_menu(
         f"{u.get('display_name', u.get('username'))} ({'+'.join(u.get('activities', ['OMB', '7Habits']))})"
         for u in users
     )
-    print(f"\n{Fore.CYAN}{'═' * 62}")
-    print("   🤖 IPB Logbook Auto-Filler — Menu Cepat")
-    print(f"{'═' * 62}{Style.RESET_ALL}")
+    print(f"\n{Fore.CYAN}{'=' * 64}")
+    print("   IPB LOGBOOK AUTO-FILLER v4.0 — MENU CEPAT")
+    print(f"{'=' * 64}{Style.RESET_ALL}")
     print(f"  Akun tersimpan: {Fore.GREEN}{summary}{Style.RESET_ALL}\n")
     print("   [1] Jalankan langsung dengan akun tersimpan (LIVE)  [Enter = Default]")
     print("   [2] Simulasi dulu tanpa simpan (DRY RUN)")
@@ -101,22 +116,28 @@ def run_interactive_wizard(
     Returns: (users_list, run_mode, sheet_url)
     """
     is_append = bool(existing_users)
-    title = "➕ TAMBAH AKUN MULTI-USER" if is_append else "✨ SETUP CEPAT — IPB LOGBOOK AUTO-FILLER v4.0"
+    title = "TAMBAH AKUN MULTI-USER" if is_append else "SETUP CEPAT — IPB LOGBOOK AUTO-FILLER v4.0"
 
-    print(f"\n{Fore.CYAN}{'═' * 62}")
+    print(f"\n{Fore.CYAN}{'=' * 64}")
     print(f"   {title}")
-    print(f"{'═' * 62}{Style.RESET_ALL}")
+    print(f"{'=' * 64}{Style.RESET_ALL}")
     print("  Tekan ENTER langsung pada pertanyaan ber-default [seperti ini]")
     print("  jika ingin memakai pengaturan bawaan.\n")
 
-    # 1. Username & Password Portal IPB
+    # 1. Username & Password Student Portal IPB
+    print(f"   {Fore.YELLOW}(Pakai username akun IPB sebelum @apps.ipb.ac.id, BUKAN NIM.")
+    print(f"    Contoh: kalau email IPB kamu budi123@apps.ipb.ac.id, ketik: budi123){Style.RESET_ALL}")
     username = ""
     while not username:
-        username = _prompt("1. Username / NIM Portal IPB")
+        raw_user = _prompt("1. Username Student Portal IPB")
+        username = normalize_ipb_username(raw_user)
+        if raw_user and username != raw_user.strip():
+            print(f"   {Fore.GREEN}[i] Domain email otomatis dibersihkan -> memakai username: {username}{Style.RESET_ALL}")
         if not username:
-            print(f"{Fore.YELLOW}  Username tidak boleh kosong.{Style.RESET_ALL}")
+            print(f"{Fore.YELLOW}   Username tidak boleh kosong.{Style.RESET_ALL}")
 
-    password = _prompt_password("2. Password Portal IPB")
+    print()
+    password = _prompt_password("2. Password Student Portal IPB")
     display_name = _prompt("3. Nama panggilan (untuk tampilan log)", default=username)
 
     # 2. Pilih Aktivitas
@@ -168,7 +189,6 @@ def run_interactive_wizard(
     }
 
     if is_append and existing_users:
-        # Ganti jika username sama, atau tambahkan jika akun baru
         merged = [u for u in existing_users if str(u.get("username", "")).lower() != username.lower()]
         merged.append(user_entry)
         final_users = merged
@@ -187,10 +207,10 @@ def run_interactive_wizard(
             encoding="utf-8",
         )
         print(
-            f"{Fore.GREEN}  ✓ Tersimpan lokal di config/users.json ({len(final_users)} akun; "
+            f"{Fore.GREEN}  [OK] Tersimpan lokal di config/users.json ({len(final_users)} akun; "
             f"diabaikan Git & tidak dikirim ke mana pun).{Style.RESET_ALL}\n"
         )
     else:
-        print(f"{Fore.GREEN}  ✓ Mode sekali jalan (password tidak disimpan ke file).{Style.RESET_ALL}\n")
+        print(f"{Fore.GREEN}  [OK] Mode sekali jalan (password tidak disimpan ke file).{Style.RESET_ALL}\n")
 
     return final_users, run_mode, sheet_url
