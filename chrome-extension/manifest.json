@@ -1,0 +1,47 @@
+{
+  "manifest_version": 3,
+  "name": "IPB Logbook PJK 63 — 7 Habits & Convert MPKMB",
+  "short_name": "Logbook PJK 63",
+  "version": "2.0.0",
+  "description": "Auto-filler logbook Kampus Merdeka di studentportal.ipb.ac.id untuk PJK & Co-Fasil IPB 63: Mentor 7 Habits (9 entri / 45 jam) & Convert MPKMB 63 x AGSN 2026 (31 entri / 180 jam + PDF Notulen).",
+  "icons": {
+    "16": "icons/icon16.png",
+    "48": "icons/icon48.png",
+    "128": "icons/icon128.png"
+  },
+  "action": {
+    "default_title": "Buka Logbook PJK 63 (7 Habits & Convert MPKMB)",
+    "default_icon": {
+      "16": "icons/icon16.png",
+      "48": "icons/icon48.png",
+      "128": "icons/icon128.png"
+    }
+  },
+  "side_panel": {
+    "default_path": "sidepanel/sidepanel.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  },
+  "permissions": [
+    "sidePanel",
+    "scripting",
+    "tabs",
+    "storage"
+  ],
+  "host_permissions": [
+    "https://studentportal.ipb.ac.id/*"
+  ],
+  "web_accessible_resources": [
+    {
+      "resources": [
+        "assets/bersama/*.jpg",
+        "assets/mpkmb_pjk/*.pdf"
+      ],
+      "matches": [
+        "https://studentportal.ipb.ac.id/*"
+      ]
+    }
+  ]
+}

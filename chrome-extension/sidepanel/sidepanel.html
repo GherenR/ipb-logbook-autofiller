@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Logbook PJK IPB 63</title>
+    <link rel="stylesheet" href="sidepanel.css" />
+  </head>
+  <body>
+    <div class="app">
+      <!-- Header -->
+      <header class="header">
+        <div class="header-row">
+          <div>
+            <h1>Logbook PJK IPB 63</h1>
+            <p id="headerMeta" class="header-meta">Semester Genap 2025/2026 &mdash; 9 entri, 45 jam (1 SKS)</p>
+          </div>
+          <button id="btnRefreshPortal" type="button" class="refresh-btn" title="Cek ulang koneksi Student Portal">
+            Cek ulang
+          </button>
+        </div>
+
+        <!-- Bar status portal berkontras tegas (polos, bukan pill hijau) -->
+        <div id="portalStatusBar" class="portal-bar portal-bar-warn">
+          <span id="portalStatusText" class="portal-bar-text">Memeriksa tab Student Portal IPB...</span>
+          <button id="btnOpenPortal" type="button" class="portal-open-btn hidden">Buka Portal IPB</button>
+        </div>
+
+        <!-- Mode Switcher: 7 Habits Co-Fasil vs Convert MPKMB 63 (PJK) -->
+        <div id="modeButtons" class="mode-bar" role="tablist" aria-label="Pilih mode logbook">
+          <button type="button" class="mode-opt active" data-mode="7habits" role="tab" aria-selected="true">
+            <span class="mode-opt-title">7 Habits Co-Fasil</span>
+            <span class="mode-opt-sub">9 entri &bull; 45 jam</span>
+          </button>
+          <button type="button" class="mode-opt" data-mode="mpkmb_pjk" role="tab" aria-selected="false">
+            <span class="mode-opt-title">Convert MPKMB (PJK)</span>
+            <span class="mode-opt-sub">31 entri &bull; 180 jam</span>
+          </button>
+        </div>
+      </header>
+
+      <main class="content">
+        <!-- Interactive Pause Panel (muncul saat menunggu aksi manual di portal) -->
+        <section id="pauseBanner" class="pause-panel hidden">
+          <div class="pause-eyebrow">Lanjutkan di halaman Student Portal</div>
+          <h2 id="pauseTitle" class="pause-title">Pilih file di halaman portal</h2>
+          <p id="pauseDesc" class="pause-desc"></p>
+          <div id="pauseActions" class="pause-actions"></div>
+        </section>
+
+        <!-- Progress & Activity Feed (muncul saat berjalan / setelah selesai) -->
+        <section id="progressCard" class="block progress-block hidden">
+          <div class="block-head">
+            <h2 class="block-title">Progres pengisian</h2>
+            <span id="progressCounter" class="mono-count">0 dari 9</span>
+          </div>
+          <div class="progress-track">
+            <div id="progressFill" class="progress-fill" style="width: 0%"></div>
+          </div>
+          <div id="summaryBanner" class="summary-line hidden"></div>
+          <div id="logBox" class="log-feed" aria-live="polite"></div>
+        </section>
+
+        <!-- Langkah 1 (Mode 7 Habits): Pilih Unit PJK -->
+        <section id="unitSection" class="block">
+          <div class="block-head">
+            <h2 class="block-title">1. Pilih Unit PJK kamu</h2>
+          </div>
+          <p class="block-desc">Dipakai untuk memilih foto bersama <strong>Pencerdasan #2 (04/07)</strong> secara otomatis.</p>
+
+          <div id="unitButtons" class="unit-bar" role="radiogroup" aria-label="Pilih Unit PJK">
+            <button type="button" class="unit-opt" data-unit="1">Unit 1</button>
+            <button type="button" class="unit-opt" data-unit="2">Unit 2</button>
+            <button type="button" class="unit-opt" data-unit="3">Unit 3</button>
+            <button type="button" class="unit-opt" data-unit="4">Unit 4</button>
+            <button type="button" class="unit-opt" data-unit="5">Unit 5</button>
+          </div>
+
+          <div id="unitPreviewBox" class="unit-strip">
+            <img id="unitPreviewImg" src="" alt="Foto bersama Unit" class="unit-photo" />
+            <div class="unit-copy">
+              <div id="unitPreviewTitle" class="copy-primary">Foto Unit 1 siap otomatis</div>
+              <div id="unitPreviewSub" class="copy-secondary">Foto Pencerdasan #1 &amp; Evaluasi AHN juga sudah otomatis.</div>
+            </div>
+          </div>
+
+          <p id="unit5Notice" class="callout-note hidden">
+            <strong>Khusus Unit 5:</strong> foto Pencerdasan #2 tidak ada di Drive bersama, jadi slot-nya ditambahkan ke Langkah 3 di bawah. Foto Pencerdasan #1 &amp; Evaluasi AHN tetap otomatis.
+          </p>
+        </section>
+
+        <!-- Langkah 1 (Mode MPKMB PJK): Pengaturan Dosen & Jabatan -->
+        <section id="pjkSettingsSection" class="block hidden">
+          <div class="block-head">
+            <h2 class="block-title">1. Pengaturan Aktivitas PJK</h2>
+          </div>
+          <p class="block-desc">
+            Dipakai untuk aktivitas <strong>MPKMB IPB 63 X AGSN 2026</strong> (Semester Genap 2025/2026).
+          </p>
+          <div class="field-grid">
+            <label class="field-group">
+              <span class="field-label">Dosen Pembimbing IPB</span>
+              <input
+                id="inputPjkPembimbing"
+                type="text"
+                class="text-input"
+                placeholder="Faturokhman"
+                value="Faturokhman"
+              />
+            </label>
+            <label class="field-group">
+              <span class="field-label">Jabatan Saya di Portal</span>
+              <select id="selectPjkJabatan" class="select-input">
+                <option value="Anggota">Anggota</option>
+                <option value="Ketua">Ketua</option>
+                <option value="Wakil Ketua">Wakil Ketua</option>
+                <option value="Pengurus">Pengurus</option>
+                <option value="Panitia">Panitia</option>
+                <option value="Sekretaris">Sekretaris</option>
+                <option value="Bendahara">Bendahara</option>
+              </select>
+            </label>
+          </div>
+        </section>
+
+        <!-- Langkah 2: Sertifikat / SK -->
+        <section id="certSection" class="block">
+          <div class="block-head">
+            <h2 id="certSectionTitle" class="block-title">2. Sertifikat atau SK Mentor</h2>
+            <span class="block-tag">Opsional</span>
+          </div>
+          <p id="certSectionDesc" class="block-desc">Cuma dipakai jika aktivitas <strong>7 Habits 2026</strong> belum pernah kamu buat di portal.</p>
+
+          <div id="certDropzone" class="cert-row" role="button" tabindex="0">
+            <input id="certFileInput" type="file" accept=".pdf,.jpg,.jpeg,.png,.webp" class="hidden" />
+            <div id="certEmptyState" class="cert-inner">
+              <div class="cert-copy">
+                <div class="copy-primary">Belum ada file dipilih</div>
+                <div class="copy-secondary">Format PDF, JPG, atau PNG (bisa tarik ke sini)</div>
+              </div>
+              <span class="row-btn">Pilih file</span>
+            </div>
+
+            <div id="certFilledState" class="cert-inner hidden">
+              <div class="cert-copy">
+                <div id="certFileName" class="copy-primary copy-ok">sertifikat.pdf</div>
+                <div id="certFileSize" class="copy-secondary mono-inline">120 KB</div>
+              </div>
+              <button id="btnRemoveCert" type="button" class="row-btn row-btn-danger">Hapus</button>
+            </div>
+          </div>
+
+          <div id="certFallbackOptions" class="choice-stack">
+            <span class="choices-label">Kalau belum punya filenya sekarang:</span>
+            <label class="choice-item">
+              <input type="radio" name="certFallback" value="manual" checked />
+              <span>Tunggu saya pilih langsung di halaman portal</span>
+            </label>
+            <label class="choice-item">
+              <input type="radio" name="certFallback" value="auto" />
+              <span id="certFallbackAutoLabel">Pakai foto Evaluasi dulu sementara (bisa diganti nanti)</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Langkah 3: Dokumentasi Pribadi -->
+        <section id="personalSection" class="block">
+          <div class="block-head">
+            <div class="block-head-left">
+              <h2 class="block-title">3. Upload foto pribadi</h2>
+              <span id="personalReadyBadge" class="mono-count">0/6 siap</span>
+            </div>
+            <button id="bulkDropzone" type="button" class="link-action" title="Pilih banyak foto sekaligus jika nama file memuat day1_batch1 / d2b1">
+              Upload sekaligus
+            </button>
+            <input id="bulkFileInput" type="file" accept=".jpg,.jpeg,.png,.webp,.pdf" multiple class="hidden" />
+          </div>
+          <p id="personalHelperText" class="block-desc">
+            Klik <strong>Pilih foto</strong> di tiap sesi (bebas nama file, foto besar otomatis dikompres).
+          </p>
+
+          <p id="bulkFeedback" class="callout-note hidden"></p>
+          <div id="personalSlotsList" class="entry-list"></div>
+
+          <div id="missingPhotoOptions" class="choice-stack">
+            <span class="choices-label">Kalau ada sesi yang fotonya belum siap:</span>
+            <label class="choice-item">
+              <input type="radio" name="missingPhotoAction" value="manual" checked />
+              <span>Tunggu saya pilih langsung di portal saat mengisi</span>
+            </label>
+            <label class="choice-item">
+              <input type="radio" name="missingPhotoAction" value="skip" />
+              <span>Lewati dulu, isi teks &amp; jamnya saja (foto menyusul)</span>
+            </label>
+          </div>
+        </section>
+
+        <!-- Langkah 3 (Mode MPKMB PJK): 31 Entri & PDF Notulen Otomatis -->
+        <section id="pjkDocsSection" class="block hidden">
+          <div class="block-head">
+            <div class="block-head-left">
+              <h2 class="block-title">3. 31 Entri &amp; PDF Notulen Otomatis</h2>
+              <span id="pjkReadyBadge" class="mono-count count-done">31/31 PDF siap</span>
+            </div>
+          </div>
+          <p class="block-desc">
+            Semua <strong>31 PDF Notulen Rapat</strong> resmi Divisi PJK (total <strong>180 jam</strong>) sudah terpasang otomatis &mdash; tidak perlu upload foto satu-satu.
+          </p>
+          <details class="pjk-preview-details">
+            <summary class="pjk-preview-summary">Lihat daftar 31 entri logbook</summary>
+            <div id="pjkEntriesList" class="entry-list pjk-preview-list"></div>
+          </details>
+        </section>
+
+        <!-- Utility bar -->
+        <section class="utility-bar">
+          <label class="choice-item">
+            <input type="checkbox" id="chkSlowMode" />
+            <span>Mode pelan (kalau WiFi kampus lambat)</span>
+          </label>
+          <button id="btnClearFiles" type="button" class="link-muted">Hapus semua file</button>
+        </section>
+      </main>
+
+      <!-- Footer -->
+      <footer class="footer">
+        <div id="idleActions" class="action-row">
+          <button id="btnDryRun" type="button" class="btn btn-outline" title="Tes isi form tanpa menekan Simpan">
+            Coba Simulasi
+          </button>
+          <button id="btnRunLive" type="button" class="btn btn-ink">
+            Isi Logbook (Draft)
+          </button>
+        </div>
+        <div id="runningActions" class="action-row hidden">
+          <button id="btnStop" type="button" class="btn btn-stop">Hentikan proses</button>
+        </div>
+        <p id="footerCaption" class="footer-caption">
+          Aman: hanya simpan <strong>Draft</strong> (tidak klik Finalisasi) &amp; tidak menimpa 7 Habits 2025.
+        </p>
+        <div class="footer-credit">&copy; 2026 Gheren</div>
+      </footer>
+    </div>
+
+    <script type="module" src="sidepanel.js"></script>
+  </body>
+</html>

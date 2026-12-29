@@ -16,6 +16,10 @@
 
 > 💡 **Belum bikin aktivitas OMB / 7 Habits di portal?** Tenang — bot otomatis mengisi seluruh form Tambah Aktivitas dalam ~2 detik sebagai **Draft (tidak pernah otomatis Finalisasi)**, menyorot kolom **File Sertifikat** agar kamu bisa pilih file sertifikatmu sendiri di Chrome → tekan **ENTER** *(atau ketik `auto` jika belum punya sertifikatnya)* → lalu bot otomatis menyimpan Draft dan langsung mengisi semua logbooknya!
 
+> 🧩 **Mau tanpa install Python (langsung di Chrome Side Panel)?** Gunakan **Chrome Extension v2.0.0** di folder **`chrome-extension/`** (atau download ZIP **`Ekstensi-Logbook-IPB-63.zip`**) → buka `chrome://extensions` → aktifkan **Developer mode** → **Load unpacked** → pilih folder yang berisi **`manifest.json`**. Mendukung 2 mode langsung di Side Panel:
+> - **7 Habits Co-Fasil** (9 entri / 45 jam / 1 SKS, pilih Unit 1–5 + foto pribadi)
+> - **Convert MPKMB 63 x AGSN 2026 (PJK)** (31 entri / 180 jam / 4 SKS, 31 PDF Notulen Rapat sudah otomatis terpasang)
+
 ---
 
 ## ✨ Fitur Utama
