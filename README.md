@@ -1,6 +1,6 @@
-# 🤖 IPB Logbook Auto-Filler (OMB & 7 Habits)
+# 🤖 IPB Logbook Auto-Filler (OMB, 7 Habits & Convert MPKMB PJK)
 
-> Isi **Logbook Aktivitas Kampus Merdeka (OMB / MPKMB & 7 Habits)** di [studentportal.ipb.ac.id](https://studentportal.ipb.ac.id/) secara otomatis — cepat, aman, **kompatibel di semua laptop (Windows, macOS Intel/M1–M4, Linux)**, dan langsung siap pakai tanpa perlu setup Google Cloud API.
+> Isi **Logbook Aktivitas Kampus Merdeka (OMB / MPKMB 62, 7 Habits, & Mode Convert MPKMB 63 x AGSN 2026 untuk PJK)** di [studentportal.ipb.ac.id](https://studentportal.ipb.ac.id/) secara otomatis — cepat, aman, **kompatibel di semua laptop (Windows, macOS Intel/M1–M4, Linux)**, dan langsung siap pakai tanpa perlu setup Google Cloud API.
 
 ---
 
@@ -20,7 +20,8 @@
 
 ## ✨ Fitur Utama
 
-- **Siap Pakai Langsung (OMB & 7 Habits)**: Data logbook lengkap (`data/omb.csv` = 16 entri, `data/7habits.csv` = 12 entri) dan 15 foto dokumentasi OMB sudah tersedia di dalam repo.
+- **Siap Pakai Langsung (OMB, 7 Habits & Convert MPKMB PJK)**: Data logbook lengkap (`data/omb.csv` = 16 entri, `data/7habits.csv` = 12 entri, `data/mpkmb_pjk.csv` = 31 entri) beserta foto dokumentasi OMB/7 Habits dan **31 PDF Notulen Rapat resmi Divisi PJK** sudah tersedia di dalam repo.
+- **Mode Khusus PJK (Convert MPKMB 63 x AGSN 2026)**: Karena auto-convert dari panitia sudah tidak aktif, pilih opsi **`[4]`** di Wizard (atau jalankan `--activity pjk`) untuk mengisi aktivitas & 31 entri logbook PJK lengkap dengan lampiran PDF Notulen, dukungan override **Dosen Pembimbing IPB** & **Jabatan** (`Anggota`, `Ketua`, `Pengurus`, `Panitia`, dll.), serta pencocokan tabel sadar-jabatan agar tidak tertukar dengan aktivitas Peserta.
 - **Auto-Buat Aktivitas Baru (< 15 detik)**: Jika di akun kamu aktivitas **MPKMB IPB University 2025** atau **7 Habits** belum ditambahkan, bot otomatis membuatkannya di halaman `Tambah Non-Kompetisi` lengkap dengan validasi field & fallback aman jika portal meminta perbaikan.
 - **Anti-Duplikat Otomatis**: Entri yang tanggal & jamnya sudah terisi di portal otomatis dilewati (aman dijalankan ulang berkali-kali).
 - **Anti-Gagal & Auto-Retry**: Setiap field wajib (`Lokasi`, `Keterangan`, `Tanggal`, `Waktu`, `Tipe Penyelenggaraan`) diverifikasi sebelum klik simpan dan otomatis diulang jika terjadi gangguan sementara.
@@ -68,8 +69,13 @@ chmod +x run.sh
 ### 3. Ikuti Panduan Singkat di Layar (Wizard)
 Saat pertama kali dijalankan, bot akan menanyakan:
 1. **Username Student Portal IPB** *(bagian depan sebelum `@apps.ipb.ac.id`, **BUKAN NIM** — contoh: `budi123`)* & **Password** *(saat mengetik password, layar memang terlihat kosong/tanpa bintang demi keamanan — langsung ketik lalu tekan Enter)*.
-2. **Aktivitas yang ingin diisi**: `OMB + 7 Habits` *(default)*, `OMB saja`, atau `7 Habits saja`.
-3. **Dosen Pembimbing IPB**: untuk **OMB/MPKMB** otomatis selalu **Pak Muh. Faturokhman**; khusus **7 Habits**, kamu bisa pilih `[1]` Pak Muh. Faturokhman *(tekan Enter langsung)* atau `[2]` ketik nama dosen/PJK sendiri.
+2. **Paket / Aktivitas yang ingin diisi**:
+   - `[1]` Peserta: **OMB + 7 Habits** *(default)*
+   - `[2]` Peserta: **OMB (MPKMB 62) saja**
+   - `[3]` Peserta: **7 Habits saja**
+   - `[4]` PJK: **Convert MPKMB 63 x AGSN 2026** *(31 logbook + 31 PDF Notulen Rapat)*
+   - `[5]` **Kustom** *(pilih kombinasi aktivitas sendiri)*
+3. **Dosen Pembimbing IPB & Jabatan**: untuk **OMB/MPKMB** otomatis selalu **Pak Muh. Faturokhman**; khusus **7 Habits** dan **MPKMB PJK**, kamu bisa pilih `[1]` Pak Muh. Faturokhman *(tekan Enter langsung)* atau `[2]` ketik nama dosen/PJK sendiri. Untuk **MPKMB PJK**, kamu juga bisa memakai jabatan default `[1] Anggota` *(Enter langsung)* atau ketik jabatan lain sesuai portal (`Ketua`, `Pengurus`, `Panitia`, dll.).
 4. **Lampiran Sertifikat** *(jika aktivitas belum ada di portal)*: pilih **`[1]` Upload manual di Chrome** *(Default — bot isi semua field lain, sorot kotak File sertifikat di Chrome, lalu tunggu kamu pilih file & tekan ENTER)* atau **`[2]` Otomatis pakai foto dokumentasi sementara** *(bisa diganti nanti lewat tombol Ubah sebelum Finalisasi)*.
 5. **Sumber Data**: tekan **Enter** untuk langsung memakai data bawaan (`OMB` & `7 Habits`), atau masukkan link Google Sheet publik milikmu sendiri.
 6. **Mode**: pilih `LIVE` untuk langsung simpan (**Draft saja, tidak otomatis Finalisasi**), atau `DRY RUN` jika ingin simulasi dulu.
@@ -85,8 +91,9 @@ Setelah **Laporan Akhir** tampil, jendela Chrome tetap terbuka agar kamu bisa ce
 
 ### 1. Edit Data Logbook (Jika Nama Kelompok / Jadwal Berbeda)
 Data bawaan ada di:
-- **`data/omb.csv`** — 16 baris kegiatan OMB / MPKMB
+- **`data/omb.csv`** — 16 baris kegiatan OMB / MPKMB 62
 - **`data/7habits.csv`** — 12 baris kegiatan 7 Habits
+- **`data/mpkmb_pjk.csv`** — 31 baris kegiatan PJK MPKMB 63 x AGSN 2026
 
 Kamu bisa membuka & mengedit file `.csv` tersebut langsung dengan **Microsoft Excel**, **Notepad**, atau **VS Code**. *(Format CSV bertanda pemisah koma `,` maupun titik koma `;` dari Excel Indonesia keduanya didukung otomatis!)*
 
@@ -103,6 +110,7 @@ Kalau kelompokmu punya Google Sheet sendiri:
 ### 3. Ganti / Tambah Foto Dokumentasi
 - **OMB**: 15 foto kegiatan sudah siap di folder **`docs/OMB/`** dan cocok otomatis 1-ke-1 dengan `data/omb.csv`.
   - Khusus baris **Talent Mapping** (`talent_mapping`), karena merupakan screenshot akun pribadi masing-masing, silakan taruh screenshot kamu di `docs/OMB/` dengan nama **`talent_mapping.png`** (atau `.jpg`). Jika tidak ditaruh, bot tetap jalan normal tanpa error.
+- **MPKMB PJK**: 31 PDF Notulen Rapat resmi Divisi PJK sudah siap di folder **`docs/MPKMB_PJK/`** dan cocok otomatis 1-ke-1 dengan `data/mpkmb_pjk.csv`. Saat aktivitas PJK belum ada di portal, bot akan berhenti sebentar agar kamu meng-upload **Sertifikat / SK Kepanitiaan** kamu sendiri di Chrome (mode manual default).
 - **7 Habits**: Secara default upload foto 7 Habits dimatikan agar super cepat (portal mengizinkan tanpa foto). Jika kamu ingin otomatis meng-upload bukti 7 Habits juga, taruh foto di **`docs/7Habits/`** sesuai panduan di `docs/7Habits/README.txt`, lalu ubah `"upload_docs": true` pada bagian `"7Habits"` di `config/activities.json`.
 
 ### 4. Isi Banyak Akun Sekaligus (Multi-User 1–5 Akun)
@@ -146,6 +154,7 @@ Bisa dijalankan langsung setelah `run.bat` / `./run.sh` atau via Python di `.ven
 | `run.bat --dry-run` | Simulasi isi form tanpa klik simpan |
 | `run.bat --live` | Isi dan langsung simpan ke portal |
 | `run.bat --activity OMB` | Hanya proses OMB (atau `--activity 7Habits`) |
+| `run.bat --activity pjk` | Jalankan Mode PJK **Convert MPKMB 63 x AGSN 2026** (alias: `mpkmb-pjk`, `MPKMB_PJK`, `convert-mpkmb`) |
 | `run.bat --user "Nama"` | Hanya jalankan 1 akun tertentu dari `config/users.json` |
 | `run.bat --slow` | Mode lebih pelan (cocok jika internet kampus/WiFi lambat) |
 | `run.bat --no-docs` | Lewati semua upload foto dokumentasi logbook |
@@ -178,10 +187,12 @@ logbook-otomasi/
 │   └── users.example.json   ← Template akun (salin jadi users.json)
 ├── data/
 │   ├── omb.csv              ← 16 baris data logbook OMB siap pakai
-│   └── 7habits.csv          ← 12 baris data logbook 7 Habits siap pakai
+│   ├── 7habits.csv          ← 12 baris data logbook 7 Habits siap pakai
+│   └── mpkmb_pjk.csv        ← 31 baris data logbook PJK MPKMB 63 x AGSN 2026
 ├── docs/
 │   ├── OMB/                 ← 15 foto dokumentasi OMB terkompresi
-│   └── 7Habits/             ← Folder opsional dokumentasi 7 Habits
+│   ├── 7Habits/             ← Folder opsional dokumentasi 7 Habits
+│   └── MPKMB_PJK/           ← 31 PDF Notulen Rapat resmi Divisi PJK
 └── tests/
     └── test_core.py         ← Unit test otomatis
 ```

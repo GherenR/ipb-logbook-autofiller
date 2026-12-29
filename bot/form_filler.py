@@ -1292,38 +1292,72 @@ class FormFiller:
             return None
 
         query_lower = query.lower()
+        query_stem_lower = (
+            Path(query).stem.lower()
+            if Path(query).suffix.lower() in IMAGE_EXTENSIONS
+            else query_lower
+        )
         for f in files:
-            if f.name.lower() == query_lower or f.stem.lower() == query_lower:
+            if (
+                f.name.lower() == query_lower
+                or f.stem.lower() == query_lower
+                or f.stem.lower() == query_stem_lower
+            ):
                 return str(f)
 
+        # Jika query memakai prefix nomor urut slot (mis. "01_..."), jangan pernah
+        # salah cocok ke file milik slot nomor lain (mis. "03_..." atau "06_...").
+        slot_match = re.match(r"^(\d+)[_-]+", query_stem_lower)
+        q_slot = int(slot_match.group(1)) if slot_match else None
+
         # 2. Smart token match yang mempertahankan angka (mis. harmoni 2 != harmoni 1)
-        def tokenize(text: str) -> tuple[set[str], set[str], set[str]]:
+        def tokenize(text: str) -> tuple[set[str], set[str], dict[str, set[str]]]:
             # Hapus angka versi/salinan dalam tanda kurung seperti "(2)" agar tidak mengacaukan nomor hari/sesi
             cleaned = re.sub(r"\(\s*\d+\s*\)", " ", text.lower())
             tokens = re.findall(r"[a-z0-9]+", cleaned)
             words = {t for t in tokens if len(t) >= 2 and not t.isdigit()}
             nums = {t.lstrip("0") or "0" for t in tokens if t.isdigit()}
-            # Pasangan kata+angka berdekatan, mis. "day 5" / "harmoni 2" -> "day:5"
-            pairs = set()
+            # Pasangan kata+angka berdekatan, mis. "day 5" / "harmoni 2" -> {"day": {"5"}}
+            pair_map: dict[str, set[str]] = {}
             for i in range(len(tokens) - 1):
                 if not tokens[i].isdigit() and tokens[i + 1].isdigit():
-                    pairs.add(f"{tokens[i]}:{tokens[i + 1].lstrip('0') or '0'}")
-            return words, nums, pairs
+                    pair_map.setdefault(tokens[i], set()).add(tokens[i + 1].lstrip("0") or "0")
+            return words, nums, pair_map
 
-        q_words, q_nums, q_pairs = tokenize(query)
+        query_no_prefix = re.sub(r"^\d+[_-]+", "", query_stem_lower) if q_slot is not None else query
+        q_words, q_nums, q_pair_map = tokenize(query_no_prefix)
         if not q_words and deskripsi_value:
-            q_words, q_nums, q_pairs = tokenize(deskripsi_value)
+            q_words, q_nums, q_pair_map = tokenize(deskripsi_value)
 
         best_file: Optional[Path] = None
         best_score = 0.0
 
         for f in files:
+            f_slot_match = re.match(r"^(\d+)[_-]+", f.stem.lower())
+            f_slot = int(f_slot_match.group(1)) if f_slot_match else None
+            if q_slot is not None and f_slot is not None and q_slot != f_slot:
+                continue
+
             # Abaikan prefix urutan seperti "09_" saat mengekstrak nomor konten file
             stem_no_prefix = re.sub(r"^\d+[_-]+", "", f.stem)
-            f_words, f_nums, f_pairs = tokenize(stem_no_prefix)
+            f_words, f_nums, f_pair_map = tokenize(stem_no_prefix)
 
             common_words = q_words & f_words
             if not common_words:
+                continue
+
+            # Tolak jika kata kunci bernomor sama tapi angkanya berbeda (mis. "day 2" vs "day 1",
+            # "challenge 3" vs "challenge 2"), meskipun keduanya sama-sama memuat angka lain seperti "7"
+            pair_conflict = False
+            matched_pairs = 0
+            for key, q_vals in q_pair_map.items():
+                if key in f_pair_map:
+                    overlap = q_vals & f_pair_map[key]
+                    if not overlap:
+                        pair_conflict = True
+                        break
+                    matched_pairs += len(overlap)
+            if pair_conflict:
                 continue
 
             # Jika query & file sama-sama menyebut nomor spesifik (mis. "day 5" vs "day 2"),
@@ -1334,7 +1368,7 @@ class FormFiller:
             score = (
                 sum(len(w) for w in common_words)
                 + (6.0 * len(q_nums & f_nums))
-                + (12.0 * len(q_pairs & f_pairs))
+                + (12.0 * matched_pairs)
             )
             if score > best_score:
                 best_score = score

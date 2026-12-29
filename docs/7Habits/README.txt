@@ -1,18 +1,17 @@
-Folder ini (opsional) untuk menyimpan foto/screenshot dokumentasi 7 Habits milikmu sendiri.
-Jika dibiarkan kosong, bot tetap berjalan lancar dan mengisi seluruh teks logbook 7 Habits.
+Folder dokumentasi 7 Habits OMB IPB 62 (2025).
+Bot akan otomatis meng-upload file yang cocok 1-ke-1 dengan kolom "Dokumentasi" di data/7habits.csv
+(mendukung ekstensi .jpg / .jpeg / .png / .webp / .pdf). Baris yang fotonya belum ada tetap diisi teksnya tanpa error.
 
-Jika ingin bot otomatis meng-upload foto 7 Habits juga:
-1. Ubah "upload_docs": true untuk "7Habits" di config/activities.json
-2. Taruh foto/screenshot di folder ini dengan nama file sesuai kolom "Dokumentasi" di data/7habits.csv:
-   - 01_day0_preparation.png / .jpg
-   - 02_pembelajaran_mandiri.png / .jpg
-   - 03_day1.png / .jpg
-   - 04_day2.png / .jpg
-   - 05_day3.png / .jpg
-   - 06_refleksi_diri.png / .jpg
-   - 07_challenge2.png / .jpg
-   - 08_challenge3.png / .jpg
-   - 09_challenge4.png / .jpg
-   - 10_challenge5.png / .jpg
-   - 11_challenge6.png / .jpg
-   - 12_challenge7.png / .jpg
+Daftar nama file per aktivitas logbook (12/12 lengkap):
+   [ADA]    01_Preparation_7_Habits_Pembekalan_Co_Fasilitator.jpg
+   [ADA]    02_Pembelajaran_Mandiri_LMS.jpg
+   [ADA]    03_Peningkatan_Penguasaan_Diri_7_Habits_Day_1.jpg
+   [ADA]    04_Peningkatan_Penguasaan_Diri_7_Habits_Day_2.jpg
+   [ADA]    05_Peningkatan_Penguasaan_Diri_7_Habits_Day_3.jpg
+   [ADA]    06_Refleksi_Diri_7_Habits.jpg
+   [ADA]    07_Praktik_Kompetensi_Challenge_2_Pathway_10_Tahun.jpg
+   [ADA]    08_Praktik_Kompetensi_Challenge_3_Not_To_Do_List.jpg
+   [ADA]    09_Praktik_Kompetensi_Challenge_4_Diskusi_AI_ChatGPT.jpg
+   [ADA]    10_Praktik_Kompetensi_Challenge_5_Template_TikTok.jpg
+   [ADA]    11_Praktik_Kompetensi_Challenge_6_Ilustrasi_Teman_Kelompok.jpg
+   [ADA]    12_Praktik_Kompetensi_Challenge_7_Self_Care_Hacklist.jpg

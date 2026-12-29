@@ -27,3 +27,10 @@ desktop.ini
 .vscode/
 .idea/
 *.swp
+
+# Local portal extractor & staging output (bisa mengandung data pribadi / foto asli)
+tools/extract_portal.py
+extracted_portal/
+
+# Packaged release archives
+*.zip

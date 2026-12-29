@@ -298,7 +298,9 @@ class Navigator:
             if not self.go_to_aktivitas_page():
                 return None
 
-        logbook_url = self._search_activity_in_table(all_names)
+        logbook_url = self._search_activity_in_table(
+            all_names, expected_jabatan=activity_config.get("jabatan_text")
+        )
         if logbook_url:
             self._log(f"Aktivitas sudah ada! URL logbook: {logbook_url}")
             return logbook_url
@@ -334,8 +336,33 @@ class Navigator:
         Bersihkan suffix jabatan yang otomatis ditambahkan portal di kolom judul,
         misal 'MPKMB IPB University 2025, Peserta' -> 'mpkmb ipb university 2025'.
         """
-        cleaned = re.sub(r",\s*(peserta|anggota|ketua|wakil ketua|pengurus|panitia)\s*$", "", cell_text.strip(), flags=re.IGNORECASE)
+        cleaned = re.sub(
+            r",\s*(peserta|anggota|ketua|wakil ketua|pengurus|panitia|sekretaris|bendahara)\s*$",
+            "",
+            cell_text.strip(),
+            flags=re.IGNORECASE,
+        )
         return re.sub(r"\s+", " ", cleaned).strip().lower()
+
+    @staticmethod
+    def _extract_activity_cell_jabatan(cell_text: str) -> str:
+        """Ekstrak suffix jabatan dari sel judul portal (mis. '..., Peserta' -> 'peserta')."""
+        m = re.search(
+            r",\s*(peserta|anggota|ketua|wakil ketua|pengurus|panitia|sekretaris|bendahara)\s*$",
+            cell_text.strip(),
+            flags=re.IGNORECASE,
+        )
+        return m.group(1).strip().lower() if m else ""
+
+    @staticmethod
+    def _has_conflicting_jabatan(cell_texts: list[str], expected_jabatan: Optional[str]) -> bool:
+        """True jika baris secara eksplisit menyebut jabatan yang BERBEDA dari expected_jabatan."""
+        target = (expected_jabatan or "").strip().lower()
+        if not target:
+            return False
+        found = {Navigator._extract_activity_cell_jabatan(t) for t in cell_texts}
+        found.discard("")
+        return bool(found) and target not in found
 
     @staticmethod
     def _has_conflicting_year(row_text: str, target_year: Optional[str]) -> bool:
@@ -345,10 +372,13 @@ class Navigator:
         years_found = set(re.findall(r"\b(20\d{2})\b", row_text))
         return bool(years_found) and target_year not in years_found
 
-    def _search_activity_in_table(self, names: list[str]) -> Optional[str]:
+    def _search_activity_in_table(
+        self, names: list[str], expected_jabatan: Optional[str] = None
+    ) -> Optional[str]:
         """
         Cari aktivitas di tabel halaman Aktivitas dengan prioritas cerdas:
           - Mendahulukan baris yang tidak berstatus 'Ditolak'
+          - Mengabaikan baris yang jabatannya bertentangan dengan expected_jabatan (mis. Peserta vs Anggota)
           - Tahap 1: Exact match judul + tahun cocok di baris
           - Tahap 2: Partial match judul + tahun cocok di baris
           - Tahap 3: Fallback judul kuat tanpa tahun bentrok (jika user menaruh di semester lain)
@@ -372,6 +402,8 @@ class Navigator:
                 if not cells:
                     continue
                 cell_texts = [c.text.strip() for c in cells]
+                if self._has_conflicting_jabatan(cell_texts, expected_jabatan):
+                    continue
                 row_full_lower = " ".join(cell_texts).lower()
                 cleaned_cells = [self._clean_activity_cell_title(t) for t in cell_texts]
                 is_rejected = "ditolak" in row_full_lower
@@ -553,7 +585,9 @@ class Navigator:
 
             nama = activity_config["nama_kegiatan"]
             alternatif = activity_config.get("nama_kegiatan_alternatif", [])
-            logbook_url = self._search_activity_in_table([nama] + alternatif)
+            logbook_url = self._search_activity_in_table(
+                [nama] + alternatif, expected_jabatan=activity_config.get("jabatan_text")
+            )
             if logbook_url:
                 self._log(f"Aktivitas baru ditemukan di tabel ({elapsed:.1f}s)! URL logbook: {logbook_url}")
             else:

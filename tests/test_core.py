@@ -44,6 +44,28 @@ class TestDataLoader(unittest.TestCase):
         self.assertIn("hari kedua", rows[3]["Deskripsi Kegiatan"])
         self.assertIn("hari ketiga", rows[4]["Deskripsi Kegiatan"])
 
+    def test_load_bundled_mpkmb_pjk_csv(self):
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        rows = load_activity_rows(activities["MPKMB_PJK"], BASE_DIR)
+        self.assertEqual(len(rows), 31)
+        self.assertEqual(rows[0]["Tanggal"], "24/03/2026")
+        self.assertEqual(rows[0]["Tempat Pelaksanaan"], "Online, Discord")
+        self.assertEqual(rows[9]["Tempat Pelaksanaan"], "Offline, Auditorium Andi Hakim Nasution")
+        self.assertEqual(rows[15]["Tempat Pelaksanaan"], "Offline, Auditorium Andi Hakim Nasution")
+        self.assertEqual(rows[-1]["Tanggal"], "23/08/2026")
+        for idx, row in enumerate(rows, start=1):
+            for col in (
+                "Tanggal",
+                "Jam Mulai",
+                "Jam Selesai",
+                "Jenis Kegiatan",
+                "Deskripsi Kegiatan",
+                "Tempat Pelaksanaan",
+                "Dokumentasi",
+            ):
+                self.assertTrue(row.get(col, "").strip(), f"Kolom '{col}' kosong di baris {idx}")
+            self.assertNotIn("Auditotium", row["Tempat Pelaksanaan"])
+
     def test_semicolon_csv_and_merged_cells_and_total_filter(self):
         sample = (
             "LOGBOOK JUDUL SHEET;;;;;;\n"
@@ -112,10 +134,50 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
         self.assertEqual(Path(d5).name, "15_day_5_closing.jpg")
 
     def test_empty_docs_folder_never_crashes(self):
-        res = FormFiller.resolve_image_path("01_day0_preparation", "", "docs/7Habits", base_dir=BASE_DIR)
-        self.assertIsNone(res)
+        import tempfile
+
+        with tempfile.TemporaryDirectory() as td:
+            res = FormFiller.resolve_image_path("01_day0_preparation", "", td)
+            self.assertIsNone(res)
         res_missing = FormFiller.resolve_image_path("foo.jpg", "", "docs/folder_tidak_ada", base_dir=BASE_DIR)
         self.assertIsNone(res_missing)
+
+    def test_7habits_photos_match_exact_slots_without_cross_matching(self):
+        import tempfile
+
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        rows = load_activity_rows(activities["7Habits"], BASE_DIR)
+        docs_folder = activities["7Habits"]["docs_base_folder"]
+
+        matched_files = []
+        for idx, row in enumerate(rows, start=1):
+            doc_val = row["Dokumentasi"]
+            resolved = FormFiller.resolve_image_path(
+                doc_val, row["Deskripsi Kegiatan"], docs_folder, base_dir=BASE_DIR
+            )
+            self.assertIsNotNone(resolved, f"Foto tidak ditemukan untuk baris 7Habits {idx}: {doc_val}")
+            self.assertEqual(Path(resolved).name, doc_val)
+            matched_files.append(Path(resolved).name)
+
+        # Pastikan 12 baris 7 Habits cocok 1-ke-1 dengan 12 file unik
+        self.assertEqual(len(set(matched_files)), 12)
+
+        # Slot yang belum ada (mis. 13_...) tidak boleh salah cocok ke file slot 01-12
+        self.assertIsNone(
+            FormFiller.resolve_image_path(
+                "13_Praktik_Kompetensi_Challenge_8_Extra.jpg", "", docs_folder, base_dir=BASE_DIR
+            )
+        )
+
+        # Ekstensi berbeda (.png saat CSV menyebut .jpg) tetap cocok eksak berdasarkan stem
+        with tempfile.TemporaryDirectory() as td:
+            png = Path(td) / "07_Praktik_Kompetensi_Challenge_2_Pathway_10_Tahun.png"
+            png.write_bytes(b"\x89PNG\r\n\x1a\n")
+            res = FormFiller.resolve_image_path(
+                "07_Praktik_Kompetensi_Challenge_2_Pathway_10_Tahun.jpg", "", td
+            )
+            self.assertIsNotNone(res)
+            self.assertEqual(Path(res).name, png.name)
 
     def test_format_time(self):
         self.assertEqual(FormFiller.format_time("8:00:00"), "08:00")
@@ -209,6 +271,53 @@ class TestImageMatchingAndHelpers(unittest.TestCase):
         self.assertEqual(resolve_user_pembimbing(user_legacy, "7Habits", "Faturokhman"), "Budi")
         self.assertEqual(resolve_user_pembimbing({}, "OMB", "Faturokhman"), "Faturokhman")
 
+    def test_all_31_mpkmb_pjk_pdfs_match_1_to_1_exactly(self):
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        rows = load_activity_rows(activities["MPKMB_PJK"], BASE_DIR)
+        docs_folder = activities["MPKMB_PJK"]["docs_base_folder"]
+
+        matched_files = []
+        for idx, row in enumerate(rows, start=1):
+            doc_val = row["Dokumentasi"]
+            resolved = FormFiller.resolve_image_path(
+                doc_val, row["Deskripsi Kegiatan"], docs_folder, base_dir=BASE_DIR
+            )
+            self.assertIsNotNone(resolved, f"PDF tidak ditemukan untuk baris MPKMB_PJK {idx}: {doc_val}")
+            self.assertEqual(Path(resolved).name, doc_val)
+            self.assertEqual(Path(resolved).suffix.lower(), ".pdf")
+            matched_files.append(Path(resolved).name)
+
+        self.assertEqual(len(set(matched_files)), 31)
+        pjk_doc = FormFiller.resolve_dokumen_pendukung_file(activities["MPKMB_PJK"], base_dir=BASE_DIR)
+        self.assertIsNotNone(pjk_doc)
+        self.assertTrue(Path(pjk_doc).exists())
+        self.assertIsNone(FormFiller.find_user_certificate_file(activities["MPKMB_PJK"], base_dir=BASE_DIR))
+
+    def test_resolve_user_jabatan_and_activity_cli_aliases(self):
+        from main import resolve_activity_cli_key, resolve_user_jabatan
+
+        activities = json.loads((BASE_DIR / "config" / "activities.json").read_text(encoding="utf-8"))
+        user_split = {"jabatan_by_activity": {"MPKMB_PJK": "Ketua"}}
+        self.assertEqual(resolve_user_jabatan(user_split, "MPKMB_PJK", "Anggota"), "Ketua")
+        self.assertEqual(resolve_user_jabatan({"jabatan_text": "Pengurus"}, "MPKMB_PJK", "Anggota"), "Pengurus")
+        self.assertEqual(resolve_user_jabatan({}, "MPKMB_PJK", "Anggota"), "Anggota")
+
+        self.assertEqual(resolve_activity_cli_key("pjk", activities), "MPKMB_PJK")
+        self.assertEqual(resolve_activity_cli_key("mpkmb-pjk", activities), "MPKMB_PJK")
+        self.assertEqual(resolve_activity_cli_key("MPKMB_PJK", activities), "MPKMB_PJK")
+        self.assertEqual(resolve_activity_cli_key("convert-mpkmb", activities), "MPKMB_PJK")
+        self.assertEqual(resolve_activity_cli_key("omb", activities), "OMB")
+        self.assertEqual(resolve_activity_cli_key("7habits", activities), "7Habits")
+        self.assertIsNone(resolve_activity_cli_key("foo", activities))
+
+    def test_jabatan_aware_activity_matching(self):
+        self.assertEqual(Navigator._extract_activity_cell_jabatan("MPKMB IPB 63, Anggota"), "anggota")
+        self.assertEqual(Navigator._extract_activity_cell_jabatan("MPKMB IPB 63, Peserta"), "peserta")
+        self.assertEqual(Navigator._extract_activity_cell_jabatan("MPKMB IPB 63"), "")
+        self.assertTrue(Navigator._has_conflicting_jabatan(["MPKMB IPB 63, Peserta", "Disetujui"], "Anggota"))
+        self.assertFalse(Navigator._has_conflicting_jabatan(["MPKMB IPB 63, Anggota", "Disetujui"], "Anggota"))
+        self.assertFalse(Navigator._has_conflicting_jabatan(["MPKMB IPB 63", "Disetujui"], "Anggota"))
+
 
 class TestCrossPlatformAndSecurityAudit(unittest.TestCase):
     def test_no_hardcoded_personal_paths_or_windows_only_apis(self):
@@ -222,6 +331,7 @@ class TestCrossPlatformAndSecurityAudit(unittest.TestCase):
             BASE_DIR / "config" / "activities.json",
             BASE_DIR / "config" / "settings.json",
             BASE_DIR / "config" / "users.example.json",
+            BASE_DIR / "data" / "mpkmb_pjk.csv",
             BASE_DIR / "README.md",
         ]
         forbidden = ["C:\\Users\\", "ARUNDAYA", "winreg", "undetected_chromedriver", "chromedriver*.exe"]
@@ -232,7 +342,16 @@ class TestCrossPlatformAndSecurityAudit(unittest.TestCase):
 
     def test_gitignore_protects_sensitive_files(self):
         gi = (BASE_DIR / ".gitignore").read_text(encoding="utf-8")
-        for must_ignore in ("config/users.json", "credentials.json", ".env", "logs/", ".venv/", "error_*.png"):
+        for must_ignore in (
+            "config/users.json",
+            "credentials.json",
+            ".env",
+            "logs/",
+            ".venv/",
+            "error_*.png",
+            "tools/extract_portal.py",
+            "extracted_portal/",
+        ):
             self.assertIn(must_ignore, gi)
 
     def test_unix_launchers_use_lf_line_endings(self):

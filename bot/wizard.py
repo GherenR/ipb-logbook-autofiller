@@ -141,25 +141,48 @@ def run_interactive_wizard(
     display_name = _prompt("3. Nama panggilan (untuk tampilan log)", default=username)
 
     # 2. Pilih Aktivitas
-    print(f"\n{Fore.CYAN}4. Pilih aktivitas yang ingin diisi:{Style.RESET_ALL}")
-    print("   [1] OMB + 7 Habits (Keduanya)  [Default]")
-    print("   [2] OMB (MPKMB) saja")
-    print("   [3] 7 Habits saja")
-    act_choice = _prompt("   Pilihan (1/2/3)", default="1")
+    print(f"\n{Fore.CYAN}4. Pilih paket / aktivitas yang ingin diisi:{Style.RESET_ALL}")
+    print("   [1] Peserta: OMB + 7 Habits (Keduanya)  [Default]")
+    print("   [2] Peserta: OMB (MPKMB 62) saja")
+    print("   [3] Peserta: 7 Habits saja")
+    if "MPKMB_PJK" in activities:
+        print("   [4] PJK: Convert MPKMB 63 x AGSN 2026 (Mode PJK — 31 logbook + PDF Notulen)")
+        print("   [5] Kustom (pilih kombinasi aktivitas sendiri)")
+        act_choice = _prompt("   Pilihan (1/2/3/4/5)", default="1")
+    else:
+        act_choice = _prompt("   Pilihan (1/2/3)", default="1")
+
     if act_choice == "2":
         chosen_activities = ["OMB"]
     elif act_choice == "3":
         chosen_activities = ["7Habits"]
+    elif act_choice == "4" and "MPKMB_PJK" in activities:
+        chosen_activities = ["MPKMB_PJK"]
+    elif act_choice == "5" and "MPKMB_PJK" in activities:
+        all_keys = list(activities.keys())
+        print(f"   {Fore.YELLOW}(Masukkan nomor dipisah koma, contoh: 1,3){Style.RESET_ALL}")
+        for idx, key in enumerate(all_keys, start=1):
+            label = activities[key].get("nama_kegiatan", key)
+            print(f"     [{idx}] {key} — {label}")
+        raw_combo = _prompt("   Kombinasi", default="1,2")
+        picked: list[str] = []
+        for token in raw_combo.replace(" ", "").split(","):
+            if token.isdigit():
+                pos = int(token) - 1
+                if 0 <= pos < len(all_keys) and all_keys[pos] not in picked:
+                    picked.append(all_keys[pos])
+        chosen_activities = picked or [k for k in ("OMB", "7Habits") if k in activities] or all_keys
     else:
         chosen_activities = [k for k in ("OMB", "7Habits") if k in activities] or list(activities.keys())
 
-    # 3. Pembimbing IPB (OMB/MPKMB selalu otomatis Pak Muh. Faturokhman; 7 Habits bisa pilih)
+    # 3. Pembimbing IPB (OMB/MPKMB selalu otomatis Pak Muh. Faturokhman; 7 Habits & MPKMB_PJK bisa pilih)
     default_pembimbing = (
         activities.get("OMB", {}).get("pembimbing_ipb")
         or activities.get("7Habits", {}).get("pembimbing_ipb")
         or "Faturokhman"
     )
     pembimbing_by_activity: dict[str, str] = {"OMB": default_pembimbing}
+    jabatan_by_activity: dict[str, str] = {}
 
     step_no = 5
     if "7Habits" in chosen_activities:
@@ -191,8 +214,61 @@ def run_interactive_wizard(
 
         pembimbing_by_activity["7Habits"] = pembimbing_7h
         step_no += 1
-    else:
+    elif "OMB" in chosen_activities:
         print(f"\n   {Fore.GREEN}[i] Pembimbing OMB/MPKMB otomatis diatur ke: Pak Muh. Faturokhman{Style.RESET_ALL}")
+
+    if "MPKMB_PJK" in chosen_activities:
+        pjk_cfg = activities["MPKMB_PJK"]
+        default_pjk_dosen = str(pjk_cfg.get("pembimbing_ipb") or default_pembimbing)
+        default_pjk_jabatan = str(pjk_cfg.get("jabatan_text") or "Anggota")
+
+        print(f"\n{Fore.CYAN}{step_no}. Dosen Pembimbing IPB untuk MPKMB PJK (jika aktivitas belum dibuat):{Style.RESET_ALL}")
+        print(f"   [1] Pak Muh. {default_pjk_dosen}  [Tekan ENTER langsung = Default]")
+        print("   [2] Dosen Pembimbing lain (ketik nama dosennya sendiri)")
+        pjk_dosen_choice = _prompt("   Pilihan (1/2)", default="1")
+        if pjk_dosen_choice == "1":
+            pembimbing_pjk = default_pjk_dosen
+        elif pjk_dosen_choice == "2":
+            print(
+                f"   {Fore.YELLOW}(Ketik minimal 3 huruf nama dosen tanpa gelar, "
+                f"contoh: Budi Santoso atau nama belakangnya saja){Style.RESET_ALL}"
+            )
+            custom_dosen = ""
+            while len(custom_dosen) < 3:
+                custom_dosen = _prompt("   Nama Dosen Pembimbing MPKMB PJK")
+                if len(custom_dosen) < 3:
+                    print(f"   {Fore.YELLOW}Masukkan minimal 3 huruf agar portal bisa mencari namanya.{Style.RESET_ALL}")
+            pembimbing_pjk = custom_dosen
+        elif len(pjk_dosen_choice) >= 3:
+            pembimbing_pjk = pjk_dosen_choice
+            print(f"   {Fore.GREEN}[i] Memakai Dosen Pembimbing MPKMB PJK: {pembimbing_pjk}{Style.RESET_ALL}")
+        else:
+            pembimbing_pjk = default_pjk_dosen
+
+        pembimbing_by_activity["MPKMB_PJK"] = pembimbing_pjk
+        step_no += 1
+
+        print(f"\n{Fore.CYAN}{step_no}. Jabatan / Peran di MPKMB PJK (harus sesuai di portal):{Style.RESET_ALL}")
+        print(f"   [1] {default_pjk_jabatan}  [Tekan ENTER langsung = Default]")
+        print("   [2] Jabatan lain (ketik sesuai di portal, misal: Ketua / Wakil Ketua / Pengurus / Panitia)")
+        jab_choice = _prompt("   Pilihan (1/2)", default="1")
+        if jab_choice == "1":
+            chosen_jabatan = default_pjk_jabatan
+        elif jab_choice == "2":
+            custom_jab = ""
+            while len(custom_jab) < 3:
+                custom_jab = _prompt("   Jabatan di Student Portal")
+                if len(custom_jab) < 3:
+                    print(f"   {Fore.YELLOW}Masukkan minimal 3 huruf jabatan yang valid.{Style.RESET_ALL}")
+            chosen_jabatan = custom_jab
+        elif len(jab_choice) >= 3:
+            chosen_jabatan = jab_choice
+            print(f"   {Fore.GREEN}[i] Memakai Jabatan MPKMB PJK: {chosen_jabatan}{Style.RESET_ALL}")
+        else:
+            chosen_jabatan = default_pjk_jabatan
+
+        jabatan_by_activity["MPKMB_PJK"] = chosen_jabatan
+        step_no += 1
 
     # 4. Lampiran Sertifikat saat membuat aktivitas baru
     print(f"\n{Fore.CYAN}{step_no}. Lampiran Sertifikat (hanya dipakai jika aktivitas belum ada di portal):{Style.RESET_ALL}")
@@ -205,7 +281,7 @@ def run_interactive_wizard(
 
     # 5. Sumber data logbook
     print(f"\n{Fore.CYAN}{step_no}. Sumber data isi logbook:{Style.RESET_ALL}")
-    print("   [1] Data bawaan siap pakai (OMB & 7 Habits lokal)  [Tekan ENTER = Default]")
+    print("   [1] Data bawaan siap pakai (OMB, 7 Habits, & MPKMB PJK lokal)  [Tekan ENTER = Default]")
     print("   [2] Link Google Sheet publik sendiri (Anyone with the link)")
     src_choice = _prompt("   Pilihan (1/2)", default="1")
     sheet_url = ""
@@ -228,6 +304,8 @@ def run_interactive_wizard(
         "pembimbing_ipb_by_activity": pembimbing_by_activity,
         "cert_mode": cert_mode,
     }
+    if jabatan_by_activity:
+        user_entry["jabatan_by_activity"] = jabatan_by_activity
 
     if is_append and existing_users:
         merged = [u for u in existing_users if str(u.get("username", "")).lower() != username.lower()]

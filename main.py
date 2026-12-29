@@ -104,6 +104,42 @@ def resolve_user_pembimbing(user_config: dict[str, Any], act_key: str, default_p
     return legacy or default_pembimbing
 
 
+DEFAULT_PARTICIPANT_ACTIVITIES = ("OMB", "7Habits")
+
+ACTIVITY_CLI_ALIASES = {
+    "omb": "OMB",
+    "7habits": "7Habits",
+    "7-habits": "7Habits",
+    "mpkmb_pjk": "MPKMB_PJK",
+    "mpkmb-pjk": "MPKMB_PJK",
+    "pjk": "MPKMB_PJK",
+    "convert-mpkmb": "MPKMB_PJK",
+    "convert_mpkmb": "MPKMB_PJK",
+}
+
+
+def resolve_user_jabatan(user_config: dict[str, Any], act_key: str, default_jabatan: str) -> str:
+    """Tentukan Jabatan Saya per aktivitas (mendukung override MPKMB_PJK di users.json)."""
+    by_act = user_config.get("jabatan_by_activity")
+    if isinstance(by_act, dict):
+        val = str(by_act.get(act_key, "") or "").strip()
+        if val:
+            return val
+    legacy = str(user_config.get("jabatan_text", "") or "").strip()
+    return legacy or default_jabatan
+
+
+def resolve_activity_cli_key(raw_arg: str, activities: dict[str, Any]) -> Optional[str]:
+    """Cocokkan argumen `--activity` secara case-insensitive + alias ramah (mis. `pjk` -> `MPKMB_PJK`)."""
+    cleaned = (raw_arg or "").strip().lower()
+    if not cleaned:
+        return None
+    aliased = ACTIVITY_CLI_ALIASES.get(cleaned)
+    if aliased and aliased in activities:
+        return aliased
+    return next((k for k in activities if k.lower() == cleaned), None)
+
+
 def load_all_configs() -> tuple[list[dict[str, Any]], dict[str, Any], dict[str, Any]]:
     users_raw = load_json(BASE_DIR / "config" / "users.json", required=False, allow_corrupt=True)
     users: list[dict[str, Any]] = users_raw if isinstance(users_raw, list) else []
@@ -197,6 +233,9 @@ def run_user_worker(
             act_config = copy.deepcopy(activities[act_key])
             act_config["pembimbing_ipb"] = resolve_user_pembimbing(
                 user_config, act_key, str(act_config.get("pembimbing_ipb", "Faturokhman"))
+            )
+            act_config["jabatan_text"] = resolve_user_jabatan(
+                user_config, act_key, str(act_config.get("jabatan_text", "Peserta"))
             )
 
             act_name = act_config.get("nama_kegiatan", act_key)
@@ -364,7 +403,7 @@ def run_user_worker(
 def print_banner(users: list[dict[str, Any]], activity_keys: list[str], run_mode: str, slow_mode: bool, sheet_url: str) -> None:
     mode_color = Fore.GREEN if run_mode == "live" else Fore.YELLOW
     speed_label = "LAMBAT (--slow)" if slow_mode else "CEPAT & AMAN"
-    data_label = "Google Sheet Publik" if sheet_url else "CSV Lokal (data/omb.csv & data/7habits.csv)"
+    data_label = "Google Sheet Publik" if sheet_url else "CSV Lokal (data/omb.csv, data/7habits.csv, data/mpkmb_pjk.csv)"
 
     print(f"\n{Fore.CYAN}{'=' * 64}")
     print("   IPB Logbook Kampus Merdeka — Auto Filler v4.0")
@@ -420,7 +459,7 @@ def parse_args() -> argparse.Namespace:
     parser.add_argument("--dry-run", action="store_true", help="Simulasi — form diisi tanpa klik simpan")
     parser.add_argument("--live", action="store_true", help="Mode live — isi dan simpan ke portal")
     parser.add_argument("--user", type=str, default=None, help="Filter 1 user tertentu dari config/users.json")
-    parser.add_argument("--activity", type=str, default=None, help="Proses 1 aktivitas saja (OMB atau 7Habits)")
+    parser.add_argument("--activity", type=str, default=None, help="Proses 1 aktivitas saja (OMB, 7Habits, atau pjk / MPKMB_PJK)")
     parser.add_argument("--slow", action="store_true", help="Mode pelan untuk koneksi internet lambat")
     parser.add_argument("--sheet-url", type=str, default=None, help="Link Google Sheet publik (Anyone with the link)")
     parser.add_argument("--no-docs", action="store_true", help="Lewati upload foto dokumentasi")
@@ -473,20 +512,33 @@ def main() -> None:
             log.error(f"User '{args.user}' tidak ditemukan di config/users.json")
             sys.exit(1)
 
+    default_activity_keys = [k for k in DEFAULT_PARTICIPANT_ACTIVITIES if k in activities] or list(activities.keys())
+
     if args.activity:
-        # Pencocokan case-insensitive agar --activity 7habits atau --activity omb tetap jalan
-        matched_key = next((k for k in activities if k.lower() == args.activity.strip().lower()), None)
+        matched_key = resolve_activity_cli_key(args.activity, activities)
         if not matched_key:
-            log.error(f"Aktivitas '{args.activity}' tidak dikenal. Pilihan tersedia: {', '.join(activities.keys())}")
+            log.error(
+                f"Aktivitas '{args.activity}' tidak dikenal. "
+                f"Pilihan tersedia: {', '.join(activities.keys())} (alias: pjk, mpkmb-pjk, convert-mpkmb)"
+            )
             sys.exit(1)
         activity_keys = [matched_key]
+        banner_activities = [matched_key]
     else:
-        activity_keys = list(activities.keys())
+        activity_keys = default_activity_keys
+        banner_activities = []
+        for u in users:
+            u_acts = u.get("activities") or default_activity_keys
+            for k in u_acts:
+                if k in activities and k not in banner_activities:
+                    banner_activities.append(k)
+        if not banner_activities:
+            banner_activities = default_activity_keys
 
     slow_mode = bool(args.slow or settings.get("speed_mode") == "slow")
     keep_open = bool(settings.get("keep_browser_open", True)) and not args.auto_close
 
-    print_banner(users, activity_keys, run_mode, slow_mode, sheet_url)
+    print_banner(users, banner_activities, run_mode, slow_mode, sheet_url)
 
     window_positions = settings.get(
         "window_positions", [[0, 0], [680, 0], [1360, 0], [0, 420], [680, 420]]
